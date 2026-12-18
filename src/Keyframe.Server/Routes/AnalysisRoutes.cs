@@ -52,9 +52,11 @@ namespace Keyframe.Server.Routes
             routes.Add(HttpMethod.POST, "/v1.0/image", RouteAuthEnum.Key, ImageAsync,
                 RouteRegistrar.Meta("analyzeImage", "Analyze an image", "Analysis",
                     "Summarize an image and extract typed fields. Supply the image by Url or base64 Data. Every Context item is included in every prompt. "
+                    + "Functions.Ocr (off by default) reads text with Tesseract and returns lines with confidence and bounding boxes; Functions.Ocr.Context.Enable "
+                    + "also gives that text to the models as evidence. With only Ocr enabled, no model endpoint is needed. Images are turned upright first. "
                     + "Returns 200 for a completed analysis, including partial results (check Success, Errors, and Fields[].Valid).")
                     .WithRequestBody(RouteRegistrar.Body(typeof(ImageAnalysisRequest), "Image analysis request."))
-                    .WithResponse(200, RouteRegistrar.Json("Analysis result with Results, Fields, Properties, and Telemetry.", typeof(ImageAnalysisResponse)))
+                    .WithResponse(200, RouteRegistrar.Json("Analysis result with Results, Fields, Ocr, Properties, and Telemetry.", typeof(ImageAnalysisResponse)))
                     .WithResponse(400, RouteRegistrar.Error("Invalid request or unknown endpoint."))
                     .WithResponse(422, RouteRegistrar.Error("The media could not be downloaded, decoded, or is not an image."))
                     .WithResponse(502, RouteRegistrar.Error("The model endpoint is unreachable.")));
@@ -64,10 +66,13 @@ namespace Keyframe.Server.Routes
                     "Queue a video analysis job: scenes, transcript, per-scene and whole-video summaries and fields. Returns 202 with the job. "
                     + "Scene calls also hear each scene's audio by default (Functions.Scenes.Audio.Enable) when the vision endpoint accepts audio "
                     + "(Gemini, OpenAiCompatible); otherwise they use frames and transcript, and Listening says why. Scene audio never causes a 400. "
+                    + "Functions.Ocr reads on-screen text on an interval and merges frames with the same text; Functions.Subtitles extracts embedded text "
+                    + "subtitle tracks; Functions.Transcribe.Subtitles uses a suitable subtitle track instead of speech-to-text, and Transcript.Source says which "
+                    + "was used; Functions.Transcribe.Diarize asks for speaker labels; FrameSelection.Mode Quality keeps sharp, well-exposed, distinct frames. "
                     + "When Wait is true and the job finishes within WaitTimeoutMs (capped by Jobs.MaxWaitTimeoutMs), returns 200 with the full result; "
                     + "a job that finished without succeeding returns 200 with the job so the caller can read its Error.")
                     .WithRequestBody(RouteRegistrar.Body(typeof(VideoAnalysisRequest), "Video analysis request."))
-                    .WithResponse(200, RouteRegistrar.Json("Finished result (Wait) with Scenes, Transcript, Listening (when scenes are enabled), and Telemetry.", typeof(VideoAnalysisResponse)))
+                    .WithResponse(200, RouteRegistrar.Json("Finished result (Wait) with Scenes, Transcript, Ocr, Subtitles, Listening (when scenes are enabled), and Telemetry.", typeof(VideoAnalysisResponse)))
                     .WithResponse(202, RouteRegistrar.Json("Job accepted. Poll /v1.0/jobs/{id}.", typeof(JobResponse)))
                     .WithResponse(400, RouteRegistrar.Error("Invalid request or unknown endpoint."))
                     .WithResponse(429, RouteRegistrar.Error("The job queue is full.")));
@@ -78,7 +83,7 @@ namespace Keyframe.Server.Routes
                     + "Inference.DefaultListening): the whole recording when it fits the listen budget, otherwise per-section clips or evenly spaced "
                     + "excerpts, with the transcript as a hint. Without a usable audio-capable endpoint the analysis falls back to the transcript and the "
                     + "text model, and Listening.Listened is false with a reason code. Measure (on by default) adds loudness, level, silence, and stereo "
-                    + "measurements with no model calls; Sections splits the recording at silences for per-section functions. "
+                    + "measurements with no model calls; Functions.Transcribe.Diarize adds speaker labels on endpoints that support them; Sections splits the recording at silences for per-section functions. "
                     + "Accepts audio files (mp3, wav, flac, m4a or aac, ogg or opus, webm audio) and video files (only the audio track is used). "
                     + "Defaults: Transcribe, Summarize, Listen, and Measure on; Extract and Sections off. Returns 202 with the job (MediaKind Audio). "
                     + "Returns 400 when Listen.Model names an endpoint that cannot take audio, when a Flac rendition targets an OpenAiCompatible "
@@ -106,7 +111,8 @@ namespace Keyframe.Server.Routes
 
             routes.Add(HttpMethod.POST, "/v1.0/probe", RouteAuthEnum.Key, ProbeAsync,
                 RouteRegistrar.Meta("probeMedia", "Probe media properties", "Analysis",
-                    "Deterministic media properties from ffprobe (dimensions, duration, codecs, tags). No model calls.")
+                    "Deterministic media properties: dimensions, duration, codecs, tags, chapters, and subtitle tracks, plus typed EXIF, IPTC, and XMP "
+                    + "metadata for images (capture time, GPS, camera, lens, orientation, title, caption, keywords, creator, copyright). No model calls.")
                     .WithRequestBody(RouteRegistrar.Body(typeof(ProbeRequest), "Probe request."))
                     .WithResponse(200, RouteRegistrar.Json("Media properties.", typeof(MediaProperties)))
                     .WithResponse(400, RouteRegistrar.Error("Invalid request."))
@@ -231,6 +237,8 @@ namespace Keyframe.Server.Routes
                 properties.SizeBytes = resolved.SizeBytes;
                 properties.Sha256 = resolved.Sha256;
                 properties.ContentType = resolved.ContentType;
+                if (properties.MediaKind == MediaKindEnum.Image)
+                    properties.Metadata = await _Context.Analysis.ImageMetadata.ReadAsync(resolved.Path, context.Token).ConfigureAwait(false);
                 await RouteHelpers.JsonAsync(context, 200, properties).ConfigureAwait(false);
             }
         }

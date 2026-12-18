@@ -1,6 +1,6 @@
 # Keyframe REST API
 
-Version 0.1.0 (ALPHA). The contract may change without notice until 1.0.
+Version 0.2.0 (ALPHA). The contract may change without notice until 1.0.
 
 Keyframe listens on `http://127.0.0.1:8700` by default. Every route is versioned under `/v1.0/` except the root page, the favicon, and the OpenAPI document. The live OpenAPI 3 document is served at `GET /openapi.json` and a Swagger UI at `GET /swagger`; both are generated from the same route metadata as this file, so if the two ever disagree, the server is right and this file needs a fix.
 
@@ -19,7 +19,12 @@ JSON property names are PascalCase. Enum values travel as strings (`"Boolean"`, 
   - [`GET /v1.0/whoami`](#get-v10whoami)
 - [Analysis](#analysis)
   - [`POST /v1.0/image`](#post-v10image)
+    - [Text in images and frames (OCR)](#text-in-images-and-frames-ocr)
   - [`POST /v1.0/video`](#post-v10video)
+    - [Subtitles and chapters](#subtitles-and-chapters)
+    - [Speaker labels](#speaker-labels)
+    - [Frame selection](#frame-selection)
+    - [Scene audio](#scene-audio)
   - [`POST /v1.0/audio`](#post-v10audio)
   - [`POST /v1.0/probe`](#post-v10probe)
 - [Segments](#segments)
@@ -45,6 +50,7 @@ JSON property names are PascalCase. Enum values travel as strings (`"Boolean"`, 
   - [`PUT /v1.0/settings`](#put-v10settings)
   - [`POST /v1.0/restart`](#post-v10restart)
   - [Listening, measurement, and probe settings](#listening-measurement-and-probe-settings)
+  - [Text recognition and diarization settings](#text-recognition-and-diarization-settings)
 - [Request history](#request-history)
   - [`GET /v1.0/api/request-history`](#get-v10apirequest-history)
   - [`GET /v1.0/api/request-history/summary`](#get-v10apirequest-historysummary)
@@ -65,6 +71,7 @@ JSON property names are PascalCase. Enum values travel as strings (`"Boolean"`, 
   - [SummarizeSpec](#summarizespec)
   - [ExtractSpec and FieldSpec](#extractspec-and-fieldspec)
   - [ScenesSpec, SceneDetectionSpec, SceneAudioSpec, TranscribeSpec](#scenesspec-scenedetectionspec-sceneaudiospec-transcribespec)
+  - [OcrSpec](#ocrspec)
   - [AnalysisResponse](#analysisresponse)
   - [ListeningInfo and ListenClip](#listeninginfo-and-listenclip)
   - [AudioMeasurements](#audiomeasurements)
@@ -161,11 +168,12 @@ curl http://127.0.0.1:8700/v1.0/health
 {
   "Status": "Healthy",
   "Product": "Keyframe",
-  "Version": "0.1.0",
+  "Version": "0.2.0",
   "StartedUtc": "2026-11-16T01:41:49.7845Z",
   "UptimeSeconds": 3,
   "FfmpegAvailable": true,
   "FfmpegVersion": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "OcrVersion": "tesseract 5.3.4",
   "Database": "Sqlite",
   "ActiveJobs": 0,
   "QueuedJobs": 0,
@@ -173,7 +181,7 @@ curl http://127.0.0.1:8700/v1.0/health
 }
 ```
 
-`Status` is `Degraded` when ffmpeg was not found at startup. `Endpoints` covers active endpoints only.
+`Status` is `Degraded` when ffmpeg was not found at startup. `OcrVersion` is null when Tesseract was not found; that does not degrade the server, it only means `Functions.Ocr` cannot run. `Endpoints` covers active endpoints only.
 
 ### GET /v1.0/whoami
 
@@ -185,7 +193,7 @@ Key. Resolves the presented key. The dashboard uses it to validate a login.
   "IsAdmin": false,
   "PrincipalName": "default",
   "AuthenticationRequired": true,
-  "Version": "0.1.0"
+  "Version": "0.2.0"
 }
 ```
 
@@ -262,6 +270,43 @@ Response `200`: [`ImageAnalysisResponse`](#analysisresponse).
 
 `200` means the analysis ran, including partial results. `Success` is `false` when a model call failed outright after retries; `Errors` explains, and whatever completed is still returned. A field that would not coerce keeps `Success = true`, sets that field's `Valid` to `false`, and returns its `Default` (or `null`). Other statuses: `400` (validation or unknown endpoint), `422` (media), `502` (model endpoint unreachable).
 
+#### Text in images and frames (OCR)
+
+`Functions.Ocr` reads text with [Tesseract](https://github.com/tesseract-ocr/tesseract), not a vision model, so it costs no tokens and returns a confidence and a box for every line. It is off by default and works on `/v1.0/image` and `/v1.0/video`; audio requests that enable it get a `400`. A request that enables only OCR needs no model endpoint.
+
+```json
+"Functions": { "Ocr": { "Enable": true, "Languages": [ "eng", "deu" ], "MinConfidence": 60 } }
+```
+
+```json
+"Ocr": {
+  "Engine": "tesseract 5.3.4",
+  "Languages": [ "eng", "deu" ],
+  "Width": 1600, "Height": 900,
+  "Text": "PLATFORM 4\nDeparts 09:15",
+  "Confidence": 94.1,
+  "Lines": [
+    { "Text": "PLATFORM 4", "Confidence": 95.6, "Box": { "X": 212, "Y": 140, "Width": 540, "Height": 72 } },
+    { "Text": "Departs 09:15", "Confidence": 92.6, "Box": { "X": 214, "Y": 260, "Width": 498, "Height": 58 } }
+  ]
+}
+```
+
+Boxes are in pixels of an upright image of `Width` by `Height`, after any EXIF rotation.
+
+Scene keyframes miss most on-screen text, so video is sampled on its own interval (`SampleIntervalMs`, default one second). Consecutive frames with the same text become one entry with `StartMs` and `EndMs`:
+
+```json
+"Ocr": { "Engine": "tesseract 5.3.4", "Languages": [ "eng" ], "Width": 1280, "Height": 720, "FramesSampled": 60, "SampleIntervalMs": 1000,
+  "Entries": [ { "StartMs": 4000, "EndMs": 11000, "Text": "QUARTERLY RESULTS", "Confidence": 93.0, "Lines": [ ] } ] }
+```
+
+A long video would need more than `MaxFrames` samples, so its interval is widened to fit and a warning says so. The times are only as fine as the interval.
+
+Set `Ocr.Context.Enable` to give the recognized text to Summarize and Extract. The text goes in as marked data, and the model is told not to follow anything written in it. That lowers the risk from a sign or slide that tries to give orders, but no prompt removes it entirely.
+
+If Tesseract or a language is missing, the response has an `Ocr: ...` error, `Success` is false, and the other functions still return their results. The Docker image includes `eng`, `spa`, `fra`, `deu`, `ita`, `por`, `rus`, `ara`, `hin`, `jpn`, `chi_sim`, and `msa`.
+
 ### POST /v1.0/video
 
 Key. Queues a video analysis job: scene breakdown, transcript, per-scene and whole-video summaries and fields.
@@ -315,6 +360,37 @@ Responses:
 ```
 
 Scene boundaries come from ffmpeg scene-change detection, then are merged and split by `MinSceneMs`, `MaxSceneMs`, and `MaxScenes`. Models describe scenes; they never decide where a cut is. When scenes are disabled, whole-video functions run on `SampleFrames` frames sampled evenly across the video. When `TextModel` is set, the whole-video summary and fields are produced from the scene results and transcript with a text-only model instead of from frames.
+
+#### Subtitles and chapters
+
+`Properties.Chapters` lists chapters (`Title`, `StartMs`, `EndMs`) and `Properties.SubtitleTracks` lists every embedded subtitle track with its language, title, codec, and default and forced flags. Both come from the container at no extra cost, and `/v1.0/probe` returns them too.
+
+`Functions.Subtitles.Enable` also extracts the text tracks as timed segments:
+
+```json
+"Subtitles": [
+  { "Track": { "Index": 0, "StreamIndex": 2, "Codec": "subrip", "Language": "eng", "Title": null, "Default": true, "Forced": false, "TextBased": true },
+    "Extracted": true, "Reason": null, "Segments": [ { "StartMs": 1000, "EndMs": 2500, "Text": "Good morning.", "Speaker": null } ] },
+  { "Track": { "Index": 1, "StreamIndex": 3, "Codec": "hdmv_pgs_subtitle", "Language": "fra", "Title": null, "Default": false, "Forced": false, "TextBased": false },
+    "Extracted": false, "Reason": "ImageBased", "Segments": [ ] }
+]
+```
+
+PGS and VobSub tracks are pictures, so they are listed and not extracted.
+
+`Functions.Transcribe.Subtitles.Enable` uses a subtitle track as the transcript in place of speech-to-text, on video and on audio requests that point at a video file. Keyframe picks a text track that matches `Transcribe.Language` when one is given, prefers the default track, and never picks a forced one, since forced tracks hold only a few lines. If nothing suits, speech-to-text runs as usual. `Transcript.Source` always says which happened: `SpeechToText` or `SubtitleTrack`, with the track in `Transcript.SubtitleTrack`.
+
+#### Speaker labels
+
+`Functions.Transcribe.Diarize.Enable` asks the transcription endpoint who is speaking. `Transcript.Segments[].Speaker` carries the label, and transcripts given to models include it. Only `Polyvox` and `Mock` endpoints can do this (`SupportsDiarization` on [`GET /v1.0/endpoints`](#get-v10endpoints)); any other endpoint transcribes without labels and adds a warning.
+
+Labels are only meaningful within one request to the provider, so the whole recording is sent at once when it fits the endpoint's limits. When it does not fit, it is split, `Transcript.SpeakerScope` is `Chunk` instead of `Recording`, the labels look like `CHUNK_01/SPEAKER_00`, and a warning explains that the same person can have a different label in each part. A segment with no known speaker has a null `Speaker`.
+
+#### Frame selection
+
+By default frames are evenly spaced within each scene. `"FrameSelection": { "Mode": "Quality" }` scores extra candidates and keeps frames that are sharp, well exposed, and different from each other. It uses ffmpeg and arithmetic, no model, and the same file gives the same frames. Every scene keeps at least one frame.
+
+It decodes the video one more time. For two-minute test clips on a busy Apple silicon laptop that took 4 to 6 seconds at 720p and 9 to 15 seconds at 1080p; a 45-second 360p clip took about 0.3 seconds. The `FrameSelection` stage in `Telemetry` reports the figure for your own files.
 
 #### Scene audio
 
@@ -599,6 +675,8 @@ curl -X POST http://127.0.0.1:8700/v1.0/probe -H "x-api-key: default" \
   -d '{ "Media": { "Url": "https://example.com/talk.mp4" } }'
 ```
 
+For images the result includes `Metadata` (EXIF, IPTC, and XMP); for video it includes `Chapters` and `SubtitleTracks`.
+
 Response `200`: [`MediaProperties`](#mediaproperties). `422` when the media cannot be downloaded or decoded.
 
 ---
@@ -725,7 +803,7 @@ Key. Response `200`: array of [`EndpointResponse`](#endpointresponse). API keys 
 ]
 ```
 
-`ProviderAvailable` is `false` for providers this build cannot call for the endpoint's kind (in 0.1.0: `VertexAi` and `Bedrock`, and transcription on anything other than `Mock`, `OpenAi`, `AzureOpenAi`, and `OpenAiCompatible`). `SupportsImages`, `SupportsStructuredOutput` (a native JSON response format is requested for extraction), `SupportsTranscription`, and `SupportsAudioInput` describe the provider, not the specific model. `SupportsAudioInput` is `true` for completion endpoints whose provider accepts audio on chat (`Gemini`, `OpenAiCompatible`, and `Mock`), which are the endpoints that can listen; the model you name must also understand audio. It is `false` for transcription endpoints.
+`ProviderAvailable` is `false` for providers this build cannot call for the endpoint's kind (in 0.2.0: `VertexAi` and `Bedrock`, and transcription on anything other than `Mock`, `OpenAi`, `AzureOpenAi`, `OpenAiCompatible`, and `Polyvox`). `SupportsDiarization` is `true` for transcription endpoints that can label speakers (`Polyvox` and `Mock`). `SupportsImages`, `SupportsStructuredOutput` (a native JSON response format is requested for extraction), `SupportsTranscription`, and `SupportsAudioInput` describe the provider, not the specific model. `SupportsAudioInput` is `true` for completion endpoints whose provider accepts audio on chat (`Gemini`, `OpenAiCompatible`, and `Mock`), which are the endpoints that can listen; the model you name must also understand audio. It is `false` for transcription endpoints.
 
 `IsDefault` is true for the default vision, text, transcription, and listening endpoints (`Inference.DefaultVision`, `DefaultText`, `DefaultTranscription`, `DefaultListening`). Health is probed for every active endpoint within a second of startup, then again after `Inference.HealthProbeIntervalMs` (default 300000, five minutes) for an endpoint whose last probe succeeded, or after `Inference.UnhealthyProbeIntervalMs` (default 15000) for one that failed. Endpoints are probed concurrently. A scheduled probe skips an endpoint whose concurrency gate is full of real work, because a busy endpoint is reachable, and keeps its last state, so a single-slot CPU listening server never looks unhealthy just because it is working. A real completion call that gets no HTTP response marks its endpoint unhealthy immediately, without waiting for a probe. Transcription endpoints are not checked over the network: their probe and test only confirm that a client can be built.
 
@@ -874,13 +952,25 @@ Listening, measurements, and the health probe schedule added the settings below.
 | `Media.ClippingMinPeaksPerMinute` | 10 | 0 to 100000 | `ClippingLikely` also needs at least this many peak-level samples per minute of audio |
 | `Media.MonoMaxSideDb` | -40 | -120 to 0 | A stereo source whose `StereoWidthDb` is at or below this is `EffectivelyMono` |
 
+### Text recognition and diarization settings
+
+| Setting | Default | Range | Purpose |
+|---|---|---|---|
+| `Media.TesseractPath` | `tesseract` | a path or command name | Tesseract executable. Needs a restart |
+| `Media.OcrLanguage` | `eng` | Tesseract codes | Language used when a request names none |
+| `Media.OcrTimeoutMs` | 60000 | 1000 to 3600000 | Limit for one Tesseract process, which reads one image or frame |
+| `Media.MaxParallelOcr` | 4 | 1 to 64 | Tesseract processes across the whole server |
+| `Media.OcrMaxEdge` | 4096 | 256 to 16384 | Longer images are scaled down to this before recognition |
+| `Inference.Endpoints[].MaxAudioSeconds` | null (the provider's limit; 7200 for `Polyvox`) | 1 to 86400 | Longest audio sent whole when labeling speakers |
+| `Inference.Endpoints[].MaxUploadBytes` | null (the provider's limit; 536870912 for `Polyvox`) | 1048576 to 107374182400 | Largest audio upload when labeling speakers |
+
 `Analytics.Enable` and `RequestHistory.Enable` are named `Enable`, like every other on/off member. The earlier `Enabled` spelling is not read, so a settings file that still uses it gets the default of `true` for those two.
 
 ---
 
 ## Request history
 
-Every request except `OPTIONS` and the favicon is captured after the response is sent, written in the background so capture never slows a response. Headers named `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, or containing `api-key`, `token`, `secret`, or `password` are stored as `[redacted]`. Bodies are truncated to `RequestHistory.MaxRequestBodyBytes` and `MaxResponseBodyBytes` (default 64 KB each) with the original length kept. Settings request bodies are redacted, and response bodies of settings and request history routes, and binary responses (video, audio, and image media such as segments), are not stored; their byte counts are. Entries are pruned after `RequestHistory.RetentionDays` (default 30). With `RequestHistory.Enable` set to `false`, nothing is captured and the read routes return empty results.
+Every request except `OPTIONS` and the favicon is captured after the response is sent, written in the background so capture never slows a response. Headers named `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, or containing `api-key`, `token`, `secret`, or `password` are stored as `[redacted]`. Bodies are truncated to `RequestHistory.MaxRequestBodyBytes` and `MaxResponseBodyBytes` (default 64 KB each) with the original length kept. Inline media (`Data`) in captured request bodies is replaced with its length, and GPS positions are removed from captured responses. Settings request bodies are redacted, and response bodies of settings and request history routes, and binary responses (video, audio, and image media such as segments), are not stored; their byte counts are. Entries are pruned after `RequestHistory.RetentionDays` (default 30). With `RequestHistory.Enable` set to `false`, nothing is captured and the read routes return empty results.
 
 Shared filter parameters:
 
@@ -962,7 +1052,7 @@ Each item has an optional `Label` (up to 128 characters) and a required `Text`. 
 | `Image` | MediaSource | | Required |
 | `Context` | Context | `[]` | See above |
 | `Model` | ModelSelection | null | Vision endpoint |
-| `Functions` | FunctionsSpec | | `Summarize` and `Extract`; at least one must be enabled |
+| `Functions` | FunctionsSpec | | `Summarize`, `Extract`, and `Ocr`; at least one must be enabled |
 | `IncludeProperties` | boolean | true | Return `Properties` |
 
 ### VideoAnalysisRequest
@@ -973,10 +1063,12 @@ Each item has an optional `Label` (up to 128 characters) and a required `Text`. 
 | `Context` | Context | `[]` | |
 | `Model` | ModelSelection | null | Vision endpoint for keyframe calls |
 | `TextModel` | ModelSelection | null | When set, whole-video functions run text-only over scene results and transcript |
-| `Functions` | VideoFunctionsSpec | | `Summarize`, `Extract`, `Scenes`, `Transcribe`; at least one must be enabled |
+| `Functions` | VideoFunctionsSpec | | `Summarize`, `Extract`, `Scenes`, `Transcribe`, `Ocr`, `Subtitles`; at least one must be enabled |
 | `Wait` | boolean | false | See `POST /v1.0/video` |
 | `WaitTimeoutMs` | integer | 120000 | 1000 to 3600000, also capped by `Jobs.MaxWaitTimeoutMs` |
 | `SampleFrames` | integer | 8 | 1 to 64. Frames for whole-video functions when scenes are disabled |
+| `FrameSelection.Mode` | string | `Even` | `Even` or `Quality`; see [Frame selection](#frame-selection) |
+| `FrameSelection.CandidatesPerFrame` | integer | 5 | 2 to 20. Candidates scored per frame in `Quality` mode |
 | `IncludeKeyframeData` | boolean | false | Return base64 JPEG thumbnails (long edge `Media.ThumbnailMaxEdge`) in `Scenes[].Keyframes[].Data` |
 | `IncludeProperties` | boolean | true | |
 
@@ -1116,8 +1208,23 @@ Coercion: `Boolean` accepts true/false, yes/no, 1/0. `Integer` accepts numeric s
 | `Endpoint`, `Model` | Null uses `Inference.DefaultTranscription` and its model |
 | `Language` | ISO 639-1 code; null lets the model detect |
 | `Prompt` | Spelling hints for names and terms |
+| `Subtitles.Enable` | Default false. Use a suitable embedded subtitle track instead of speech-to-text; see [Subtitles and chapters](#subtitles-and-chapters) |
+| `Diarize.Enable` | Default false. Label speakers; see [Speaker labels](#speaker-labels) |
+
+A `Polyvox` endpoint chooses its own model and language and takes no prompt, so `Model`, `Language`, and `Prompt` are ignored there with a warning.
 
 A video without an audio track skips transcription with a warning rather than failing.
+
+### OcrSpec
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `Enable` | boolean | false | |
+| `Languages` | string[] | `[]` | Up to 8 Tesseract language codes, such as `eng` or `chi_sim`. Empty uses `Media.OcrLanguage` |
+| `MinConfidence` | number | 50 | 0 to 100. Words below this are dropped |
+| `SampleIntervalMs` | integer | 1000 | Video only |
+| `MaxFrames` | integer | 300 | Video only, up to 5000. The interval widens when a video would need more |
+| `Context.Enable` | boolean | false | Give the recognized text to Summarize and Extract as data |
 
 ### AnalysisResponse
 
@@ -1136,6 +1243,8 @@ A video without an audio track skips transcription with a warning rather than fa
 | `Warnings`, `Errors` | string[] | |
 
 `AudioAnalysisResponse` adds `Transcript` (same shape as video), `Listening` (a [ListeningInfo](#listeninginfo-and-listenclip), always present, including when `Listen.Enable` is false), `Measurements` (an [AudioMeasurements](#audiomeasurements), present when `Functions.Measure.Enable` is true and the measurement succeeded; a measurement failure adds a `Measure: ...` error and leaves it null), and `Sections` (a [SectionResult](#sectionresult) array, present when `Functions.Sections.Enable` is true). `VideoAnalysisResponse` adds `Transcript` (`Language`, `Text`, `Segments[]` with `StartMs`, `EndMs`, `Text`), `Scenes[]` (`Index`, `StartMs`, `EndMs`, `DurationMs`, `Keyframes[]` with `TimestampMs`, `Width`, `Height`, `Data`, then `TranscriptText`, `Results`, `Fields`, `Errors`), and `Listening` (a ListeningInfo, present whenever scenes are enabled, null otherwise).
+
+`ImageAnalysisResponse` and `VideoAnalysisResponse` add `Ocr` when `Functions.Ocr` ran, and `VideoAnalysisResponse` adds `Subtitles` when `Functions.Subtitles` ran. Every `Transcript` has `Source`, `SubtitleTrack`, and `SpeakerScope`, and its segments have `Speaker`.
 
 Every `ModelCalls[]` entry records `Purpose` (`Summarize`, `Extract`, `SceneSummarize`, `SceneExtract`, `SectionSummarize`, `SectionExtract`, `Transcribe`; repair attempts are counted in `RepairAttempts` on the call they repaired), `Target` (field key, `scene:<index>`, `section:<index>`, or `chunk:<index>`), `Endpoint`, `Provider`, `Model`, `StartUtc`, `DurationMs` (request sent to last token, across every attempt including backoff and the endpoint gate), `QueueMs` (time waiting on the endpoint's concurrency gate, summed over attempts), `TimeToFirstTokenMs` (request sent to the first content or reasoning token; completion calls stream), `GenerationMs` (first token to last token), `TokensPerSecond` (`CompletionTokens / (GenerationMs / 1000)`, null when either is unknown), `Attempts`, `RepairAttempts`, `Success`, `Error`, `StatusCode`, `InputImages`, `InputImageBytes`, `InputAudioBytes` (the audio file for a transcription call, or the clips attached to a completion call, before base64), and token counts (`PromptTokens`, `CompletionTokens`, `TotalTokens`, `CachedTokens`, `ReasoningTokens`), plus `FinishReason`. The timing fields come from the last attempt that reported them. Failed attempts are included. Audio stages are `Resolve`, `Probe`, `Measure`, `AudioExtraction`, `Transcribe`, `SectionDetection`, `ListenExtraction` (rendering the whole-recording clips), `Sections` (per-section clips and functions), `Summarize`, and `Extract`, each present only when it ran. Video stages are `Resolve`, `Probe`, `SceneDetection`, `FrameExtraction`, `AudioExtraction`, `Transcribe`, `Scenes` (including scene audio clips), `Summarize`, and `Extract`.
 
@@ -1184,7 +1293,21 @@ Tempo and key are not measured.
 
 ### MediaProperties
 
-`MediaKind`, `ContentType`, `Format`, `SizeBytes`, `Sha256`, `Width`, `Height`, `DurationMs`, `FrameRate`, `BitRate`, `VideoCodec`, `HasAudio`, `AudioCodec`, `AudioChannels`, `AudioSampleRate`, and `Tags` (container and stream tags from ffprobe, such as camera make and creation time).
+`MediaKind`, `ContentType`, `Format`, `SizeBytes`, `Sha256`, `Width`, `Height`, `DurationMs`, `FrameRate`, `BitRate`, `VideoCodec`, `HasAudio`, `AudioCodec`, `AudioChannels`, `AudioSampleRate`, and `Tags` (container and stream tags from ffprobe, such as camera make and creation time), `Chapters`, `SubtitleTracks`, and `Metadata`.
+
+`Metadata` is present for images that carry EXIF, IPTC, or XMP. It is read from the original bytes, before any resizing:
+
+| Property | Notes |
+|---|---|
+| `CaptureTime`, `CaptureOffset` | Local time as the camera stored it, and its UTC offset when the file has one. Without an offset the time zone is unknown, and Keyframe does not guess |
+| `Gps` | `Latitude`, `Longitude`, `AltitudeMeters` |
+| `CameraMake`, `CameraModel`, `LensMake`, `LensModel` | |
+| `Orientation` | EXIF value, 1 to 8. Images are turned upright before OCR and before any model sees them |
+| `Title`, `Caption`, `Keywords`, `Creator`, `Copyright` | XMP is preferred, then IPTC, then EXIF |
+| `Tags`, `TagsTruncated` | Up to 128 raw tags of up to 512 characters |
+| `Warnings` | What could not be read. Damaged metadata never fails an analysis |
+
+JPEG, PNG, TIFF, WebP, and HEIC are covered. `Gps` is a precise location, often someone's home: it is returned to the caller but kept out of logs, metrics, traces, and request history. A video's location tag, which appears in `Tags`, is treated the same way, though it is also stored with the job's result until the job is deleted. Set `IncludeProperties` to false to leave it out of an analysis response.
 
 ### JobResponse
 
@@ -1192,7 +1315,7 @@ Tempo and key are not measured.
 
 ### EndpointResponse
 
-`Name`, `Provider`, `Kind` (`Completion` or `Transcription`), `Endpoint`, `ApiKeySet`, `ApiKeyLast4`, `Model`, `MaxConcurrentRequests`, `TimeoutMs`, `Active`, `IsDefault`, `ProviderAvailable`, `SupportsImages`, `SupportsStructuredOutput`, `SupportsTranscription`, `SupportsAudioInput` (the provider accepts audio on chat, so the endpoint can listen: `Gemini`, `OpenAiCompatible`, `Mock`), `Healthy`, `HealthMessage`, `LastCheckedUtc`.
+`Name`, `Provider`, `Kind` (`Completion` or `Transcription`), `Endpoint`, `ApiKeySet`, `ApiKeyLast4`, `Model`, `MaxConcurrentRequests`, `TimeoutMs`, `Active`, `IsDefault`, `ProviderAvailable`, `SupportsImages`, `SupportsStructuredOutput`, `SupportsTranscription`, `SupportsAudioInput` (the provider accepts audio on chat, so the endpoint can listen: `Gemini`, `OpenAiCompatible`, `Mock`), `SupportsDiarization` (the endpoint can label speakers: `Polyvox`, `Mock`), `Healthy`, `HealthMessage`, `LastCheckedUtc`.
 
 ### RequestHistoryEntry
 

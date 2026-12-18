@@ -44,6 +44,7 @@ namespace Keyframe.Core.Requests
 
         #region Private-Members
 
+        private static readonly Regex _OcrLanguage = new Regex("^[A-Za-z][A-Za-z0-9_]{1,31}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex _KeyPattern = new Regex("^[A-Za-z0-9_.\\-]{1,64}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         #endregion
@@ -68,8 +69,10 @@ namespace Keyframe.Core.Requests
             ValidateContext(request.Context, errors);
             ValidateModel(request.Model, "Model", errors);
 
-            if (!request.Functions.Summarize.Enable && !request.Functions.Extract.Enable)
-                errors.Add("Enable at least one function (Functions.Summarize or Functions.Extract).");
+            if (!request.Functions.Summarize.Enable && !request.Functions.Extract.Enable && !request.Functions.Ocr.Enable)
+                errors.Add("Enable at least one function (Functions.Summarize, Functions.Extract, or Functions.Ocr).");
+
+            ValidateOcr(request.Functions.Ocr, errors);
 
             ValidateFunctions(request.Functions.Summarize, request.Functions.Extract, "Functions", errors);
             return errors;
@@ -96,8 +99,10 @@ namespace Keyframe.Core.Requests
 
             VideoFunctionsSpec functions = request.Functions;
             bool sceneWork = functions.Scenes.Enable;
-            if (!functions.Summarize.Enable && !functions.Extract.Enable && !sceneWork && !functions.Transcribe.Enable)
-                errors.Add("Enable at least one function (Summarize, Extract, Scenes, or Transcribe).");
+            if (!functions.Summarize.Enable && !functions.Extract.Enable && !sceneWork && !functions.Transcribe.Enable && !functions.Ocr.Enable && !functions.Subtitles.Enable)
+                errors.Add("Enable at least one function (Summarize, Extract, Scenes, Transcribe, Ocr, or Subtitles).");
+
+            ValidateOcr(functions.Ocr, errors);
 
             ValidateFunctions(functions.Summarize, functions.Extract, "Functions", errors);
 
@@ -141,6 +146,8 @@ namespace Keyframe.Core.Requests
             if ((functions.Summarize.Enable || functions.Extract.Enable || (sections.Enable && sectionFunctions)) && !functions.Transcribe.Enable && !request.Listen.Enable)
                 errors.Add("Functions.Summarize, Functions.Extract, and section functions need evidence; enable Functions.Transcribe or Listen.");
 
+            if (functions.Ocr.Enable)
+                errors.Add("Functions.Ocr applies to images and video only.");
             if (sectionFunctions && !sections.Enable)
                 errors.Add("Functions.Sections.Summarize and Functions.Sections.Extract require Functions.Sections.Enable.");
             if (sections.Detection.MaxSectionMs < sections.Detection.MinSectionMs)
@@ -246,6 +253,16 @@ namespace Keyframe.Core.Requests
 
             if (source.MediaType != null && (source.MediaType.Length > 255 || !source.MediaType.Contains('/')))
                 errors.Add(name + ".MediaType must be a MIME type such as 'image/jpeg'.");
+        }
+
+        private static void ValidateOcr(OcrSpec ocr, List<string> errors)
+        {
+            if (ocr.Context.Enable && !ocr.Enable)
+                errors.Add("Functions.Ocr.Context.Enable requires Functions.Ocr.Enable.");
+            if (ocr.Languages.Count > 8)
+                errors.Add("Functions.Ocr.Languages may contain at most 8 languages.");
+            if (ocr.Languages.Any(l => l == null || !_OcrLanguage.IsMatch(l)))
+                errors.Add("Functions.Ocr.Languages must be Tesseract language codes such as 'eng' or 'chi_sim'.");
         }
 
         private static void ValidateTranscribe(TranscribeSpec transcribe, List<string> errors)

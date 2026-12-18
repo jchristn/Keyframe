@@ -59,7 +59,7 @@ namespace Keyframe.Server.Routes
                     .WithResponse(200, OpenApiResponseMetadata.Binary("Icon bytes.", "image/x-icon")));
 
             routes.Add(HttpMethod.GET, "/v1.0/health", RouteAuthEnum.Anonymous, HealthAsync,
-                RouteRegistrar.Meta("getHealth", "Server health", "System", "Version, uptime, ffmpeg availability, job counts, and endpoint health. Anonymous so orchestrators can probe it.")
+                RouteRegistrar.Meta("getHealth", "Server health", "System", "Version, uptime, ffmpeg availability, OCR engine version, job counts, and endpoint health. Anonymous so orchestrators can probe it.")
                     .WithResponse(200, RouteRegistrar.Json("Health.", typeof(HealthResponse))));
 
             routes.Add(HttpMethod.GET, "/v1.0/whoami", RouteAuthEnum.Key, WhoAmIAsync,
@@ -113,6 +113,7 @@ namespace Keyframe.Server.Routes
                 UptimeSeconds = (long)(DateTime.UtcNow - _Context.StartedUtc).TotalSeconds,
                 FfmpegAvailable = _Context.FfmpegVersion != null,
                 FfmpegVersion = _Context.FfmpegVersion,
+                OcrVersion = _Context.OcrVersion,
                 Database = _Context.Database.Type.ToString(),
                 ActiveJobs = _Context.Jobs.ActiveCount,
                 QueuedJobs = _Context.Jobs.QueuedCount

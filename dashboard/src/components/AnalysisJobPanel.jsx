@@ -13,6 +13,7 @@ import Icon from './Icon';
 import { ErrorBanner, LoadingState, Notice } from './States';
 import { FieldsTable, ListeningCard, MeasurementsGrid, Problems, PropertiesGrid, ResultsList } from './AnalysisParts';
 import SectionTimeline from './SectionTimeline';
+import { OcrPanel, SubtitlesPanel } from './EvidenceParts';
 import SceneTimeline, { TranscriptViewer } from './SceneTimeline';
 import { SegmentSourceProvider } from './SegmentDownloads';
 import TelemetryWaterfall, { ModelCallTable, TelemetryTotals } from './TelemetryWaterfall';
@@ -114,6 +115,8 @@ function AnalysisJobPanel({ job, result, resultError, onCancel, onRetryResult, c
   const tabs = [
     isVideo ? { id: 'scenes', label: t('jobDetail.tabs.scenes'), badge: result ? formatNumber(scenes.length, locale) : null } : null,
     { id: 'transcript', label: t('jobDetail.tabs.transcript'), badge: result && result.Transcript ? formatNumber(segments, locale) : null },
+    result && result.Ocr ? { id: 'ocr', label: t('evidence.ocr.tab') } : null,
+    result && result.Subtitles ? { id: 'subtitles', label: t('evidence.subtitles.tab') } : null,
     !isVideo ? { id: 'sections', label: t('jobDetail.tabs.sections'), badge: sections ? formatNumber(sections.length, locale) : null } : null,
     !isVideo ? { id: 'measurements', label: t('jobDetail.tabs.measurements') } : null,
     { id: 'results', label: t('results.tabs.results') },
@@ -172,6 +175,8 @@ function AnalysisJobPanel({ job, result, resultError, onCancel, onRetryResult, c
               {tab === 'transcript' ? <TranscriptViewer transcript={result.Transcript} /> : null}
               {tab === 'sections' ? <SectionTimeline sections={sections} durationMs={result.Properties && result.Properties.DurationMs} measurements={result.Measurements} listening={result.Listening} /> : null}
             </SegmentSourceProvider>
+            {tab === 'ocr' ? <OcrPanel ocr={result.Ocr} /> : null}
+            {tab === 'subtitles' ? <SubtitlesPanel subtitles={result.Subtitles} /> : null}
             {tab === 'measurements' ? <MeasurementsGrid measurements={result.Measurements} failed={!!(result.Errors && result.Errors.length)} /> : null}
             {tab === 'results' ? <ResultsList results={result.Results} /> : null}
             {tab === 'fields' ? <FieldsTable fields={result.Fields} /> : null}

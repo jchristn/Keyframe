@@ -49,17 +49,63 @@ namespace Keyframe.Core.Media
         /// <returns>Normalized image.</returns>
         /// <exception cref="ArgumentNullException">Thrown when a path is null or empty.</exception>
         /// <exception cref="MediaProcessingException">Thrown when ffmpeg fails.</exception>
-        public async Task<NormalizedImage> NormalizeAsync(string inputPath, string outputPath, int maxEdge, int quality, CancellationToken token = default)
+        public Task<NormalizedImage> NormalizeAsync(string inputPath, string outputPath, int maxEdge, int quality, CancellationToken token = default)
+        {
+            return NormalizeAsync(inputPath, outputPath, maxEdge, quality, null, token);
+        }
+
+        /// <summary>
+        /// Encode the first frame of an image file as JPEG with the longest edge capped, turned upright. Embedded
+        /// metadata is not copied to the output.
+        /// </summary>
+        /// <param name="inputPath">Input image path.</param>
+        /// <param name="outputPath">Output JPEG path.</param>
+        /// <param name="maxEdge">Longest edge in pixels. Smaller images are not upscaled.</param>
+        /// <param name="quality">ffmpeg JPEG quality scale (1 best, 31 worst).</param>
+        /// <param name="orientation">EXIF orientation to apply, 1 to 8. Null leaves rotation to ffmpeg, whose support varies by version and format.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Normalized image.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when a path is null or empty.</exception>
+        /// <exception cref="MediaProcessingException">Thrown when ffmpeg fails.</exception>
+        public async Task<NormalizedImage> NormalizeAsync(string inputPath, string outputPath, int maxEdge, int quality, int? orientation, CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(inputPath)) throw new ArgumentNullException(nameof(inputPath));
             if (String.IsNullOrEmpty(outputPath)) throw new ArgumentNullException(nameof(outputPath));
 
-            List<string> args = new List<string> { "-y", "-hide_banner", "-nostats", "-loglevel", "error", "-i", inputPath };
-            args.AddRange(EncodeArguments(maxEdge, quality));
+            List<string> args = new List<string> { "-y", "-hide_banner", "-nostats", "-loglevel", "error" };
+            if (orientation.HasValue) args.Add("-noautorotate");
+            args.Add("-i");
+            args.Add(inputPath);
+            List<string> encode = EncodeArguments(maxEdge, quality);
+            int filter = encode.IndexOf("-vf") + 1;
+            encode[filter] = OrientationFilter(orientation) + encode[filter] + ",sidedata=mode=delete";
+            args.AddRange(encode);
+            args.Add("-map_metadata");
+            args.Add("-1");
             args.Add(outputPath);
 
             await _Runner.RunFfmpegCheckedAsync("normalize", args, token).ConfigureAwait(false);
             return await ReadAsync(outputPath, null, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// ffmpeg filters, with a trailing comma, that turn an image with an EXIF orientation upright.
+        /// </summary>
+        /// <param name="orientation">EXIF orientation, 1 to 8, or null.</param>
+        /// <returns>Filter prefix. Empty when nothing has to change.</returns>
+        public static string OrientationFilter(int? orientation)
+        {
+            switch (orientation)
+            {
+                case 2: return "hflip,";
+                case 3: return "hflip,vflip,";
+                case 4: return "vflip,";
+                case 5: return "transpose=0,";
+                case 6: return "transpose=1,";
+                case 7: return "transpose=3,";
+                case 8: return "transpose=2,";
+                default: return String.Empty;
+            }
         }
 
         /// <summary>

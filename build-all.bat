@@ -12,7 +12,7 @@ GOTO :Done
 
 :Usage
 ECHO Provide a tag argument for the build.
-ECHO Example: build-all.bat v0.1.0
+ECHO Example: build-all.bat v0.2.0
 EXIT /B 1
 
 :Failed

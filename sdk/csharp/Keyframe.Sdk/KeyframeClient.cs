@@ -72,7 +72,7 @@ namespace Keyframe.Sdk
         }
 
         /// <summary>
-        /// User-Agent header value. Default "Keyframe.Sdk/0.1.0".
+        /// User-Agent header value. Default "Keyframe.Sdk/0.2.0".
         /// </summary>
         public string UserAgent
         {
@@ -82,7 +82,7 @@ namespace Keyframe.Sdk
             }
             set
             {
-                _UserAgent = String.IsNullOrWhiteSpace(value) ? "Keyframe.Sdk/0.1.0" : value;
+                _UserAgent = String.IsNullOrWhiteSpace(value) ? "Keyframe.Sdk/0.2.0" : value;
             }
         }
 
@@ -153,7 +153,7 @@ namespace Keyframe.Sdk
         private readonly string _BaseUrl;
         private string? _ApiKey = null;
         private int _TimeoutMs = 300000;
-        private string _UserAgent = "Keyframe.Sdk/0.1.0";
+        private string _UserAgent = "Keyframe.Sdk/0.2.0";
         private readonly HttpClient _HttpClient;
         private readonly bool _OwnsHttpClient;
         private bool _Disposed = false;

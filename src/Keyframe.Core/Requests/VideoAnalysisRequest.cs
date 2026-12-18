@@ -106,10 +106,26 @@ namespace Keyframe.Core.Requests
             }
         }
 
+        /// <summary>
+        /// How frames are chosen inside scenes, and across the video when scenes are off. Never null. Even spacing by default.
+        /// </summary>
+        public FrameSelectionSpec FrameSelection
+        {
+            get
+            {
+                return _FrameSelection;
+            }
+            set
+            {
+                _FrameSelection = value ?? new FrameSelectionSpec();
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
+        private FrameSelectionSpec _FrameSelection = new FrameSelectionSpec();
         private List<ContextItem> _Context = new List<ContextItem>();
         private int _WaitTimeoutMs = 120000;
         private int _SampleFrames = 8;

@@ -72,7 +72,7 @@ namespace Keyframe.Core.Analysis
             {
                 Purpose = purpose,
                 Target = target,
-                SystemPrompt = PromptBuilder.SystemPrompt,
+                SystemPrompt = PromptBuilder.SystemPromptFor(subject),
                 UserPrompt = PromptBuilder.Summarize(subject, spec),
                 Images = subject.Images,
                 Audio = subject.Audio,
@@ -131,7 +131,7 @@ namespace Keyframe.Core.Analysis
                 {
                     Purpose = purpose,
                     Target = target,
-                    SystemPrompt = PromptBuilder.SystemPrompt,
+                    SystemPrompt = PromptBuilder.SystemPromptFor(subject),
                     UserPrompt = PromptBuilder.ExtractCombined(subject, spec.Fields),
                     Images = subject.Images,
                     Audio = subject.Audio,
@@ -190,7 +190,7 @@ namespace Keyframe.Core.Analysis
             {
                 Purpose = purpose,
                 Target = target == null ? field.Key : target + ":" + field.Key,
-                SystemPrompt = PromptBuilder.SystemPrompt,
+                SystemPrompt = PromptBuilder.SystemPromptFor(subject),
                 UserPrompt = PromptBuilder.ExtractSingle(subject, field),
                 Images = subject.Images,
                 Audio = subject.Audio,

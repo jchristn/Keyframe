@@ -81,6 +81,11 @@ namespace Keyframe.Server.Classes
         public string? FfmpegVersion { get; set; } = null;
 
         /// <summary>
+        /// OCR engine version found at startup, or null when tesseract is not available.
+        /// </summary>
+        public string? OcrVersion { get; set; } = null;
+
+        /// <summary>
         /// Invoked by the restart route after the response is sent.
         /// </summary>
         public Action? RequestRestart { get; set; } = null;

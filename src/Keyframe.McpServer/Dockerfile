@@ -1,7 +1,7 @@
 # Keyframe MCP server image.
 #
 # Build from the repository root so the build can reach the C# SDK:
-#   docker build -f src/Keyframe.McpServer/Dockerfile -t jchristn77/keyframe-mcp:v0.1.0 .
+#   docker build -f src/Keyframe.McpServer/Dockerfile -t jchristn77/keyframe-mcp:v0.2.0 .
 #
 # Configure with environment variables: KEYFRAME_URL, KEYFRAME_ACCESS_KEY (also the bearer token MCP clients send),
 # KEYFRAME_MCP_HOSTNAME ("*" inside containers), and KEYFRAME_MCP_REQUIRE_AUTHENTICATION.

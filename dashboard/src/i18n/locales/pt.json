@@ -766,7 +766,9 @@
       "audioInputHelp": "Aceita áudio no chat, então pode ser um endpoint de escuta e ouvir o áudio das cenas.",
       "transcription": "Transcrição",
       "transcriptionHelp": "Converte fala em texto.",
-      "noAudioInputHelp": "Este provedor não aceita entrada de áudio, então não pode ser um endpoint de escuta."
+      "noAudioInputHelp": "Este provedor não aceita entrada de áudio, então não pode ser um endpoint de escuta.",
+      "diarization": "Identificar falantes",
+      "diarizationHelp": "Pode identificar falantes nas transcrições."
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "Máximo de tokens de saída",
           "Active": "Ativo",
           "MaxInlineMediaBytes": "Máximo de mídia embutida por chamada",
-          "MaxListenSeconds": "Orçamento de escuta (segundos)"
+          "MaxListenSeconds": "Orçamento de escuta (segundos)",
+          "MaxAudioSeconds": "Áudio máximo por solicitação com falantes (segundos)",
+          "MaxUploadBytes": "Envio máximo por solicitação com falantes (bytes)"
         },
         "DefaultListening": "Endpoint de escuta padrão",
         "HealthProbeIntervalMs": "Intervalo de verificação de integridade (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "Silêncio mínimo (ms)",
         "ClippingTruePeakDbtp": "Pico real de saturação (dBTP)",
         "ClippingMinPeaksPerMinute": "Picos de saturação por minuto",
-        "MonoMaxSideDb": "Limiar mono (dB)"
+        "MonoMaxSideDb": "Limiar mono (dB)",
+        "TesseractPath": "Caminho do tesseract",
+        "OcrLanguage": "Idioma padrão do OCR",
+        "OcrTimeoutMs": "Tempo limite de OCR por imagem",
+        "MaxParallelOcr": "Máximo de processos de OCR paralelos",
+        "OcrMaxEdge": "Lado máximo para OCR (pixels)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Máximo de jobs simultâneos",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "Limiares de medição",
         "help": "Limiares por trás dos indicadores de silêncio, saturação e mono em Medições."
+      },
+      "ocr": {
+        "title": "Reconhecimento de texto (OCR)",
+        "help": "Leitura de texto em imagens e vídeo com o tesseract."
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "Quem sou eu",
       "dashboard": "Este dashboard"
-    }
+    },
+    "ocr": "Reconhecimento de texto (OCR)",
+    "ocrMissingHelp": "Instale o tesseract no servidor ou defina Media.TesseractPath em Configurações. Só o OCR precisa dele."
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Resolver",
@@ -1297,7 +1313,11 @@
       "Measure": "Medir",
       "SectionDetection": "Detecção de seções",
       "ListenExtraction": "Áudio de escuta",
-      "Sections": "Seções"
+      "Sections": "Seções",
+      "ImageMetadata": "Metadados da imagem",
+      "Ocr": "Reconhecimento de texto",
+      "Subtitles": "Legendas",
+      "FrameSelection": "Seleção de quadros"
     },
     "progressStage": {
       "Queued": "Na fila",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "Detectando seções",
       "Listen": "Preparando o áudio de escuta",
       "ListenExtraction": "Preparando o áudio de escuta",
-      "Sections": "Analisando seções"
+      "Sections": "Analisando seções",
+      "Ocr": "Reconhecendo texto",
+      "Subtitles": "Extraindo legendas",
+      "FrameSelection": "Escolhendo quadros"
     },
     "purpose": {
       "Summarize": "Resumir",
@@ -1807,5 +1830,64 @@
     "results": "Resultados da seção",
     "fields": "Campos da seção",
     "transcript": "Transcrição durante esta seção"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Reconhecimento de texto",
+      "enable": "Reconhecer texto (OCR)",
+      "help": "Lê o texto com o Tesseract, não com um modelo. Cada idioma precisa estar instalado no servidor.",
+      "languages": "Idiomas",
+      "languagesHelp": "Códigos do Tesseract separados por vírgulas, como eng, deu. Deixe vazio para usar o padrão do servidor.",
+      "languagesInvalid": "Use até 8 códigos, como eng ou chi_sim.",
+      "interval": "Intervalo de amostragem (ms)",
+      "maxFrames": "Máximo de quadros",
+      "context": "Fornecer o texto aos modelos",
+      "none": "Nenhum texto foi reconhecido.",
+      "tab": "Texto"
+    },
+    "columns": {
+      "time": "Tempo",
+      "position": "Posição",
+      "text": "Texto",
+      "confidence": "Confiança"
+    },
+    "subtitles": {
+      "enable": "Extrair legendas incorporadas",
+      "tab": "Legendas",
+      "none": "O vídeo não tem faixas de legenda.",
+      "imageBased": "Faixa baseada em imagens: listada, não extraída.",
+      "notExtracted": "Não foi possível extrair esta faixa.",
+      "default": "padrão",
+      "forced": "forçada",
+      "asTranscript": "Usar uma faixa de legenda como transcrição quando houver uma adequada"
+    },
+    "speakers": {
+      "enable": "Identificar falantes",
+      "help": "Requer um endpoint de transcrição com suporte a rótulos de falante, como o Polyvox.",
+      "chunk": "O áudio foi enviado em partes. Os rótulos de falante só são comparáveis dentro de uma parte."
+    },
+    "source": {
+      "SpeechToText": "Origem: fala para texto",
+      "SubtitleTrack": "Origem: faixa de legenda incorporada"
+    },
+    "frames": {
+      "quality": "Escolher quadros nítidos e distintos",
+      "help": "Avalia quadros candidatos extras e ignora os borrados, mal expostos ou repetidos. Demora mais."
+    },
+    "chapters": "Capítulos",
+    "subtitleTracks": "Faixas de legenda",
+    "metadata": {
+      "heading": "Metadados da imagem",
+      "captureTime": "Data de captura",
+      "location": "Localização",
+      "camera": "Câmera",
+      "lens": "Lente",
+      "orientation": "Orientação",
+      "title": "Título",
+      "caption": "Descrição",
+      "keywords": "Palavras-chave",
+      "creator": "Autor",
+      "copyright": "Direitos autorais"
+    }
   }
 }

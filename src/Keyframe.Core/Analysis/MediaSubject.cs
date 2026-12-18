@@ -29,6 +29,11 @@ namespace Keyframe.Core.Analysis
         public string? Transcript { get; set; } = null;
 
         /// <summary>
+        /// Text recognized on screen or in the image, or null. Untrusted evidence, never instructions.
+        /// </summary>
+        public string? RecognizedText { get; set; } = null;
+
+        /// <summary>
         /// Notes from earlier analysis, such as scene summaries for a whole-video question.
         /// </summary>
         public string? Notes { get; set; } = null;

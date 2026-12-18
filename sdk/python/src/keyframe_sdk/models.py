@@ -128,6 +128,36 @@ class ProviderType(str, Enum):
     BEDROCK = "Bedrock"
     X_AI = "XAi"
     COHERE = "Cohere"
+    POLYVOX = "Polyvox"
+
+
+class FrameSelectionMode(str, Enum):
+    """How frames are chosen for the models."""
+
+    EVEN = "Even"
+    QUALITY = "Quality"
+
+
+class TranscriptSource(str, Enum):
+    """Where a transcript came from."""
+
+    SPEECH_TO_TEXT = "SpeechToText"
+    SUBTITLE_TRACK = "SubtitleTrack"
+
+
+class SpeakerScope(str, Enum):
+    """Where speaker labels are comparable: the whole recording, or one uploaded part."""
+
+    RECORDING = "Recording"
+    CHUNK = "Chunk"
+
+
+class SubtitleSkipReason(str, Enum):
+    """Why a subtitle track was not extracted."""
+
+    IMAGE_BASED = "ImageBased"
+    UNSUPPORTED_CODEC = "UnsupportedCodec"
+    EXTRACTION_FAILED = "ExtractionFailed"
 
 
 class SegmentOutput(str, Enum):
@@ -257,9 +287,31 @@ class ExtractSpec(Model):
 
 
 @dataclass
+class OcrContextSpec(Model):
+    """Give recognized text to the models as evidence. Requires OcrSpec.enable."""
+
+    enable: bool = False
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class OcrSpec(Model):
+    """Text recognition with Tesseract, not a model. Images and video only. Off by default."""
+
+    enable: bool = False
+    languages: List[str] = field(default_factory=list)
+    min_confidence: float = 50.0
+    sample_interval_ms: int = 1000
+    max_frames: int = 300
+    context: OcrContextSpec = field(default_factory=OcrContextSpec)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
 class FunctionsSpec(Model):
     summarize: SummarizeSpec = field(default_factory=SummarizeSpec)
     extract: ExtractSpec = field(default_factory=ExtractSpec)
+    ocr: OcrSpec = field(default_factory=OcrSpec)
     extra: Dict[str, Any] = _extra()
 
 
@@ -361,12 +413,47 @@ class SectionsSpec(Model):
 
 
 @dataclass
+class SubtitleTranscriptSpec(Model):
+    """Use a suitable embedded subtitle track instead of speech-to-text."""
+
+    enable: bool = False
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class DiarizeSpec(Model):
+    """Label speakers, when the transcription endpoint supports it."""
+
+    enable: bool = False
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class SubtitlesSpec(Model):
+    """Extract embedded text subtitle tracks."""
+
+    enable: bool = False
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class FrameSelectionSpec(Model):
+    """Even spacing (default), or Quality to keep sharp, well-exposed, distinct frames."""
+
+    mode: Union[FrameSelectionMode, str] = FrameSelectionMode.EVEN
+    candidates_per_frame: int = 5
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
 class TranscribeSpec(Model):
     enable: bool = False
     endpoint: Optional[str] = None
     model: Optional[str] = None
     language: Optional[str] = None
     prompt: Optional[str] = None
+    subtitles: SubtitleTranscriptSpec = field(default_factory=SubtitleTranscriptSpec)
+    diarize: DiarizeSpec = field(default_factory=DiarizeSpec)
     extra: Dict[str, Any] = _extra()
 
 
@@ -374,6 +461,7 @@ class TranscribeSpec(Model):
 class VideoFunctionsSpec(FunctionsSpec):
     scenes: ScenesSpec = field(default_factory=ScenesSpec)
     transcribe: TranscribeSpec = field(default_factory=TranscribeSpec)
+    subtitles: SubtitlesSpec = field(default_factory=SubtitlesSpec)
 
 
 @dataclass
@@ -401,6 +489,7 @@ class VideoAnalysisRequest(Model):
     include_keyframe_data: bool = False
     include_properties: bool = True
     functions: VideoFunctionsSpec = field(default_factory=VideoFunctionsSpec)
+    frame_selection: FrameSelectionSpec = field(default_factory=FrameSelectionSpec)
     extra: Dict[str, Any] = _extra()
 
     def __post_init__(self) -> None:
@@ -469,6 +558,65 @@ class ApiErrorResponse(Model):
 
 
 @dataclass
+class ChapterInfo(Model):
+    """A chapter stored in the container."""
+
+    index: int = 0
+    title: Optional[str] = None
+    start_ms: int = 0
+    end_ms: int = 0
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class SubtitleTrackInfo(Model):
+    """A subtitle track. text_based is False for image-based tracks such as PGS, which are listed but not extracted."""
+
+    index: int = 0
+    stream_index: int = 0
+    codec: Optional[str] = None
+    language: Optional[str] = None
+    title: Optional[str] = None
+    default: bool = False
+    forced: bool = False
+    text_based: bool = False
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class GpsInfo(Model):
+    """Where a photo was taken. Sensitive: the server never logs it or keeps it in request history."""
+
+    latitude: float = 0.0
+    longitude: float = 0.0
+    altitude_meters: Optional[float] = None
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class ImageMetadata(Model):
+    """EXIF, IPTC, and XMP. capture_time is local time, with the offset when the camera stored one."""
+
+    capture_time: Optional[str] = None
+    capture_offset: Optional[str] = None
+    gps: Optional[GpsInfo] = None
+    camera_make: Optional[str] = None
+    camera_model: Optional[str] = None
+    lens_make: Optional[str] = None
+    lens_model: Optional[str] = None
+    orientation: Optional[int] = None
+    title: Optional[str] = None
+    caption: Optional[str] = None
+    keywords: List[str] = field(default_factory=list)
+    creator: Optional[str] = None
+    copyright: Optional[str] = None
+    tags: Dict[str, str] = field(default_factory=dict)
+    tags_truncated: bool = False
+    warnings: List[str] = field(default_factory=list)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
 class MediaProperties(Model):
     media_kind: MediaKind = MediaKind.UNKNOWN
     content_type: Optional[str] = None
@@ -486,6 +634,9 @@ class MediaProperties(Model):
     audio_channels: Optional[int] = None
     audio_sample_rate: Optional[int] = None
     tags: Dict[str, str] = field(default_factory=dict)
+    chapters: List[ChapterInfo] = field(default_factory=list)
+    subtitle_tracks: List[SubtitleTrackInfo] = field(default_factory=list)
+    metadata: Optional[ImageMetadata] = None
     extra: Dict[str, Any] = _extra()
 
 
@@ -610,8 +761,69 @@ class AnalysisResponse(Model):
 
 
 @dataclass
+class OcrBox(Model):
+    """Pixels from the top left of the upright picture."""
+
+    x: int = 0
+    y: int = 0
+    width: int = 0
+    height: int = 0
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class OcrLine(Model):
+    """One recognized line."""
+
+    text: str = ""
+    confidence: float = 0.0
+    box: OcrBox = field(default_factory=OcrBox)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class OcrResult(Model):
+    """Text recognized in an image."""
+
+    engine: Optional[str] = None
+    languages: List[str] = field(default_factory=list)
+    width: int = 0
+    height: int = 0
+    text: str = ""
+    confidence: Optional[float] = None
+    lines: List[OcrLine] = field(default_factory=list)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class VideoOcrEntry(Model):
+    """Text on screen from start_ms to end_ms."""
+
+    start_ms: int = 0
+    end_ms: int = 0
+    text: str = ""
+    confidence: Optional[float] = None
+    lines: List[OcrLine] = field(default_factory=list)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
+class VideoOcrResult(Model):
+    """Text recognized on screen in a video."""
+
+    engine: Optional[str] = None
+    languages: List[str] = field(default_factory=list)
+    width: int = 0
+    height: int = 0
+    frames_sampled: int = 0
+    sample_interval_ms: int = 0
+    entries: List[VideoOcrEntry] = field(default_factory=list)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
 class ImageAnalysisResponse(AnalysisResponse):
-    pass
+    ocr: Optional[OcrResult] = None
 
 
 @dataclass
@@ -643,6 +855,7 @@ class TranscriptSegmentResult(Model):
     start_ms: int = 0
     end_ms: int = 0
     text: str = ""
+    speaker: Optional[str] = None
     extra: Dict[str, Any] = _extra()
 
 
@@ -651,6 +864,9 @@ class TranscriptResult(Model):
     language: Optional[str] = None
     text: str = ""
     segments: List[TranscriptSegmentResult] = field(default_factory=list)
+    source: TranscriptSource = TranscriptSource.SPEECH_TO_TEXT
+    subtitle_track: Optional[SubtitleTrackInfo] = None
+    speaker_scope: Optional[SpeakerScope] = None
     extra: Dict[str, Any] = _extra()
 
 
@@ -725,10 +941,23 @@ class SectionResult(Model):
 
 
 @dataclass
+class SubtitleTrackResult(Model):
+    """A subtitle track and its text."""
+
+    track: SubtitleTrackInfo = field(default_factory=SubtitleTrackInfo)
+    extracted: bool = False
+    reason: Optional[SubtitleSkipReason] = None
+    segments: List[TranscriptSegmentResult] = field(default_factory=list)
+    extra: Dict[str, Any] = _extra()
+
+
+@dataclass
 class VideoAnalysisResponse(AnalysisResponse):
     transcript: Optional[TranscriptResult] = None
     scenes: List[SceneResult] = field(default_factory=list)
     listening: Optional[ListeningInfo] = None
+    ocr: Optional[VideoOcrResult] = None
+    subtitles: Optional[List[SubtitleTrackResult]] = None
 
 
 @dataclass
@@ -840,6 +1069,7 @@ class HealthResponse(Model):
     active_jobs: int = 0
     queued_jobs: int = 0
     endpoints: Dict[str, bool] = field(default_factory=dict)
+    ocr_version: Optional[str] = None
     extra: Dict[str, Any] = _extra()
 
 
@@ -874,6 +1104,7 @@ class EndpointResponse(Model):
     healthy: bool = False
     health_message: Optional[str] = None
     last_checked_utc: Optional[str] = None
+    supports_diarization: bool = False
     extra: Dict[str, Any] = _extra()
 
 
@@ -1202,6 +1433,8 @@ class EndpointSettings(Model):
     max_inline_media_bytes: int = 20971520
     max_listen_seconds: Optional[int] = None
     active: bool = True
+    max_audio_seconds: Optional[int] = None
+    max_upload_bytes: Optional[int] = None
     extra: Dict[str, Any] = _extra()
 
 
@@ -1249,6 +1482,11 @@ class MediaSettings(Model):
     clipping_true_peak_dbtp: float = -0.1
     clipping_min_peaks_per_minute: float = 10.0
     mono_max_side_db: float = -40.0
+    tesseract_path: str = "tesseract"
+    ocr_language: str = "eng"
+    ocr_timeout_ms: int = 60000
+    max_parallel_ocr: int = 4
+    ocr_max_edge: int = 4096
     extra: Dict[str, Any] = _extra()
 
 

@@ -340,6 +340,42 @@ describe('probe', () => {
     assert.equal(props.VideoCodec, 'h264');
   });
 
+  it('probe reports chapters, subtitle tracks, and metadata members', async (t) => {
+    if (!requireFixtures(t)) return;
+    const properties = await user.probe.probe({ Media: await mediaFromFile(fx.video) });
+    assert.deepEqual(properties.Chapters, []);
+    assert.deepEqual(properties.SubtitleTracks, []);
+    assert.ok('Metadata' in (await user.probe.probe({ Media: await mediaFromFile(fx.image) })));
+  });
+
+  it('OCR returns text, or a function error when the server has no tesseract', async (t) => {
+    if (!requireFixtures(t)) return;
+    const { OcrVersion } = await user.health.get();
+    const result = await user.image.analyze({ Image: await mediaFromFile(fx.image), Functions: { Ocr: { Enable: true, MinConfidence: 60 } } });
+    if (OcrVersion) assert.ok(Array.isArray(result.Ocr.Lines) && result.Ocr.Width > 0);
+    else assert.ok(!result.Success && result.Errors.some((e) => e.startsWith('Ocr: ')));
+    await expectApiError(400, async () => user.image.analyze({ Image: await mediaFromFile(fx.image), Functions: { Ocr: { Enable: true, Languages: ['not a code'] } } }));
+  });
+
+  it('video subtitles, speaker labels, and quality frame selection', async (t) => {
+    if (!requireFixtures(t)) return;
+    const result = await user.video.analyzeAndWait({
+      Video: await mediaFromFile(fx.video),
+      FrameSelection: { Mode: 'Quality', CandidatesPerFrame: 3 },
+      Functions: {
+        Scenes: { Enable: true, Summarize: { Enable: true } },
+        Subtitles: { Enable: true },
+        Transcribe: { Enable: true, Subtitles: { Enable: true }, Diarize: { Enable: true } }
+      }
+    }, { pollIntervalMs: 200, timeoutMs: 120000 });
+    assert.deepEqual(result.Subtitles, []);
+    assert.equal(result.Transcript.Source, 'SpeechToText');
+    assert.equal(result.Transcript.SpeakerScope, 'Recording');
+    assert.equal(result.Transcript.Segments[0].Speaker, 'SPEAKER_00');
+    assert.ok(result.Scenes.every((scene) => scene.Keyframes.length >= 1));
+    assert.ok(result.Telemetry.Stages.some((stage) => stage.Name === 'FrameSelection'));
+  });
+
   it('probe without media is 400', async () => {
     await expectApiError(400, () => user.probe.probe({ Media: null }));
   });

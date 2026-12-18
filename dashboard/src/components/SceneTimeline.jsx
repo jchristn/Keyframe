@@ -117,8 +117,10 @@ export function TranscriptViewer({ transcript }) {
       <SegmentSourceNote />
       <div className="transcript-toolbar">
         <span className="muted">{t('jobDetail.transcriptLanguage', { language: transcript.Language || t('common.unknown') })}</span>
+        {transcript.Source ? <span className="muted">{t('evidence.source.' + transcript.Source)}</span> : null}
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('jobDetail.searchTranscript')} aria-label={t('jobDetail.searchTranscript')} className="input-compact" />
       </div>
+      {transcript.SpeakerScope === 'Chunk' ? <p className="help-text text-warning">{t('evidence.speakers.chunk')}</p> : null}
       {shown.length ? (
         <ol className="transcript-list">
           {shown.map((s, i) => (
@@ -126,7 +128,10 @@ export function TranscriptViewer({ transcript }) {
               <span className="mono transcript-time">
                 {formatTimestamp(s.StartMs, locale)} - {formatTimestamp(s.EndMs, locale)}
               </span>
-              <span>{s.Text}</span>
+              <span>
+                {s.Speaker ? <strong>{s.Speaker}: </strong> : null}
+                {s.Text}
+              </span>
               <SegmentActions startMs={s.StartMs} endMs={s.EndMs} compact />
             </li>
           ))}

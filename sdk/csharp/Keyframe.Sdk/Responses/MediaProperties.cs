@@ -87,5 +87,20 @@ namespace Keyframe.Sdk.Responses
         /// Container and stream tags reported by ffprobe (for example camera make and model, creation time). Never null.
         /// </summary>
         public Dictionary<string, string> Tags { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Chapters stored in the container. Never null.
+        /// </summary>
+        public List<ChapterInfo> Chapters { get; set; } = new List<ChapterInfo>();
+
+        /// <summary>
+        /// Subtitle tracks stored in the container, including image-based tracks. Never null.
+        /// </summary>
+        public List<SubtitleTrackInfo> SubtitleTracks { get; set; } = new List<SubtitleTrackInfo>();
+
+        /// <summary>
+        /// EXIF, IPTC, and XMP metadata (images only). Null when the image carries none.
+        /// </summary>
+        public ImageMetadata? Metadata { get; set; } = null;
     }
 }

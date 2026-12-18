@@ -12,6 +12,7 @@ import ProgressBar from '../components/ProgressBar';
 import Tabs from '../components/Tabs';
 import JsonViewer, { JsonViewerModal } from '../components/JsonViewer';
 import Icon from '../components/Icon';
+import { OcrPanel, SubtitlesPanel } from '../components/EvidenceParts';
 import SceneTimeline, { TranscriptViewer } from '../components/SceneTimeline';
 import { SegmentSourceProvider } from '../components/SegmentDownloads';
 import TelemetryWaterfall, { ModelCallTable, TelemetryTotals } from '../components/TelemetryWaterfall';
@@ -121,6 +122,8 @@ function JobDetailView() {
     isAudio ? { id: 'sections', label: t('jobDetail.tabs.sections'), badge: sections ? formatNumber(sections.length, locale) : null } : null,
     isAudio ? { id: 'measurements', label: t('jobDetail.tabs.measurements') } : null,
     { id: 'transcript', label: t('jobDetail.tabs.transcript'), badge: result && result.Transcript ? formatNumber(transcriptCount, locale) : null },
+    result && result.Ocr ? { id: 'ocr', label: t('evidence.ocr.tab') } : null,
+    result && result.Subtitles ? { id: 'subtitles', label: t('evidence.subtitles.tab') } : null,
     { id: 'telemetry', label: t('jobDetail.tabs.telemetry') },
     { id: 'raw', label: t('jobDetail.tabs.raw') }
   ].filter(Boolean);
@@ -242,6 +245,8 @@ function JobDetailView() {
                   {tab === 'transcript' ? <TranscriptViewer transcript={result.Transcript} /> : null}
                   {tab === 'sections' ? <SectionTimeline sections={sections} durationMs={result.Properties && result.Properties.DurationMs} measurements={result.Measurements} listening={result.Listening} /> : null}
                 </SegmentSourceProvider>
+                {tab === 'ocr' ? <OcrPanel ocr={result.Ocr} /> : null}
+                {tab === 'subtitles' ? <SubtitlesPanel subtitles={result.Subtitles} /> : null}
                 {tab === 'measurements' ? <MeasurementsGrid measurements={result.Measurements} failed={!!(result.Errors && result.Errors.length)} /> : null}
                 {tab === 'telemetry' ? (
                   <>

@@ -41,6 +41,33 @@ namespace Keyframe.Core.Inference
             }
         }
 
+        /// <inheritdoc />
+        public bool SupportsDiarization
+        {
+            get
+            {
+                return _Inner.SupportsDiarization;
+            }
+        }
+
+        /// <inheritdoc />
+        public int? MaxAudioSeconds
+        {
+            get
+            {
+                return _Inner.MaxAudioSeconds;
+            }
+        }
+
+        /// <inheritdoc />
+        public long? MaxUploadBytes
+        {
+            get
+            {
+                return _Inner.MaxUploadBytes;
+            }
+        }
+
         #endregion
 
         #region Private-Members

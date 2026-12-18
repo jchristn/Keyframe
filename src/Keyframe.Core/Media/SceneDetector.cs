@@ -113,18 +113,18 @@ namespace Keyframe.Core.Media
         /// <returns>Cut timestamps, unsorted.</returns>
         public static List<long> ParseCuts(string stderr)
         {
-            List<long> cuts = new List<long>();
-            if (String.IsNullOrEmpty(stderr)) return cuts;
+            return ParseShowinfo(stderr, seconds => (long)Math.Round(seconds * 1000.0));
+        }
 
-            foreach (string line in stderr.Split('\n'))
-            {
-                if (!line.Contains("showinfo", StringComparison.Ordinal)) continue;
-                Match m = _PtsTime.Match(line);
-                if (m.Success && Double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds))
-                    cuts.Add((long)Math.Round(seconds * 1000.0));
-            }
-
-            return cuts;
+        /// <summary>
+        /// Parse frame timestamps from ffmpeg showinfo output, rounded down to the millisecond so that seeking to one lands
+        /// on that frame and not the next.
+        /// </summary>
+        /// <param name="stderr">ffmpeg standard error.</param>
+        /// <returns>Frame timestamps in milliseconds, in output order.</returns>
+        public static List<long> ParseTimes(string stderr)
+        {
+            return ParseShowinfo(stderr, seconds => (long)Math.Floor(seconds * 1000.0 + 0.0001));
         }
 
         /// <summary>
@@ -144,6 +144,26 @@ namespace Keyframe.Core.Media
             ArgumentNullException.ThrowIfNull(spec);
             if (durationMs < 1) return new List<SceneBoundary>();
             return BoundaryBuilder.Build(cutsMs, durationMs, spec.MinSceneMs, spec.MaxSceneMs, spec.MaxScenes, minCutSpacingMs);
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private static List<long> ParseShowinfo(string stderr, Func<double, long> convert)
+        {
+            List<long> times = new List<long>();
+            if (String.IsNullOrEmpty(stderr)) return times;
+
+            foreach (string line in stderr.Split('\n'))
+            {
+                if (!line.Contains("showinfo", StringComparison.Ordinal)) continue;
+                Match m = _PtsTime.Match(line);
+                if (m.Success && Double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds))
+                    times.Add(convert(seconds));
+            }
+
+            return times;
         }
 
         #endregion

@@ -25,6 +25,21 @@ namespace Keyframe.Core.Inference
         string? Model { get; }
 
         /// <summary>
+        /// Whether the provider can label speakers.
+        /// </summary>
+        bool SupportsDiarization { get; }
+
+        /// <summary>
+        /// Longest audio one request may carry, in seconds, or null when there is no known limit.
+        /// </summary>
+        int? MaxAudioSeconds { get; }
+
+        /// <summary>
+        /// Largest upload one request may carry, in bytes, or null when there is no known limit.
+        /// </summary>
+        long? MaxUploadBytes { get; }
+
+        /// <summary>
         /// Transcribe audio.
         /// </summary>
         /// <param name="request">Request.</param>

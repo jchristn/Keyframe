@@ -3,14 +3,14 @@
 </p>
 
 <p align="center">
-  <b>v0.1.0 - ALPHA</b> - API and structure may change without notice
+  <b>v0.2.0 - ALPHA</b> - API and structure may change without notice
 </p>
 
 # Keyframe
 
 Keyframe generates summaries and extracts metadata from images, video, and audio. You post a picture, a clip, or a recording, tell it what you want to know, and it hands back a summary plus a dictionary of typed answers keyed the way you asked. For video it also breaks the footage into scenes, summarizes and answers questions per scene, and can line the results up against a transcript of the audio. For audio it listens: a model hears the recording itself, with a transcript as a hint, so it can tell a live take from a studio one or name the instruments, and ffmpeg measures loudness, levels, silence, and stereo width before any model runs. Every response carries its own telemetry: how long each stage took, every model call made, and the tokens each one used.
 
-This image runs the Keyframe REST server with ffmpeg and ffprobe included. Source, documentation, and the full Docker Compose stack are at [github.com/jchristn/Keyframe](https://github.com/jchristn/Keyframe).
+This image runs the Keyframe REST server with ffmpeg, ffprobe, and Tesseract included. Tesseract comes with English, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Japanese, Simplified Chinese, and Malay. Source, documentation, and the full Docker Compose stack are at [github.com/jchristn/Keyframe](https://github.com/jchristn/Keyframe).
 
 > **Status.** Keyframe is in active development. Model calls go through [PolyPrompt](https://github.com/jchristn/PolyPrompt) 5.0 (Ollama, OpenAI, Azure OpenAI, OpenAI-compatible servers, Anthropic, Gemini, xAI, Cohere). The default settings use Ollama on the Docker host (gemma3:4b, qwen3-vl:8b, gpt-oss:20b), llama-server on the Docker host for listening (Voxtral Mini 3B), and the `keyframe-whisper` speech-to-text service from the Compose stack.
 
@@ -19,6 +19,7 @@ This image runs the Keyframe REST server with ffmpeg and ffprobe included. Sourc
 - **Cataloging and search.** Tag photo and video libraries with the fields your application already uses: counts, categories, yes or no questions, lists of objects or colors.
 - **Moderation and review queues.** Ask targeted questions of every upload and route on the typed answers.
 - **Video indexing.** Get frame-exact scene boundaries from ffmpeg, a summary and fields per scene, and a transcript aligned to the scenes.
+- **Reading what is in the file.** Get text from images and video frames with boxes and confidence, embedded subtitles and chapters, and EXIF, IPTC, and XMP metadata, with no model involved.
 - **Audio and music archives.** Ask whether a track is live or a studio take, which instruments play, or whether it has explicit lyrics, answered by a model that heard the audio. Get exact loudness and silence figures, and split long recordings into sections at their silences.
 - **Cost and latency tracking.** Every response reports stage timings, per-call latency, attempts, and tokens, and the same signals flow to Prometheus, Tempo, and Grafana.
 
@@ -71,7 +72,7 @@ The server is a Watson 7 REST service. It stores request history, analytics, and
 docker run -d --name keyframe --hostname keyframe-server \
   -p 8700:8700 \
   -v keyframe-data:/app/data \
-  jchristn77/keyframe-server:v0.1.0
+  jchristn77/keyframe-server:v0.2.0
 
 curl http://127.0.0.1:8700/v1.0/health
 ```

@@ -18,5 +18,11 @@ namespace Keyframe.Core.Media
         /// </summary>
         [JsonPropertyName("default")]
         public int Default { get; set; } = 0;
+
+        /// <summary>
+        /// 1 when the stream is a forced subtitle track, otherwise 0.
+        /// </summary>
+        [JsonPropertyName("forced")]
+        public int Forced { get; set; } = 0;
     }
 }

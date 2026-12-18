@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "keyframe_sdk"
-version = "0.1.0"
+version = "0.2.0"
 description = "Python client for Keyframe: summaries and typed metadata fields extracted from images and video."
 readme = "README.md"
 requires-python = ">=3.10"

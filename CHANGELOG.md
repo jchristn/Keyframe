@@ -1,8 +1,29 @@
 # Changelog
 
-## v0.1.0 (unreleased, alpha)
+## v0.2.0 (alpha)
 
-First development release. Not yet published.
+Keyframe now reads what a file already says: text in pictures and on screen, embedded subtitles and chapters, and photo metadata. Every API change is additive, and existing requests behave as before except for the two fixes listed under Fixed.
+
+### Added
+
+- Text recognition: `Functions.Ocr` on images and video, using the Tesseract command-line tool rather than a vision model. Returns text, confidence, and boxes; on video, frames are sampled on an interval with a cap and repeated text is merged into entries with `StartMs` and `EndMs`. `Ocr.Context.Enable` gives the text to Summarize and Extract as marked data. `HealthResponse.OcrVersion` reports the engine.
+- Subtitles and chapters: `MediaProperties.Chapters` and `SubtitleTracks`; `Functions.Subtitles` extracts text tracks; image-based tracks such as PGS and VobSub are listed with a reason. `Transcribe.Subtitles.Enable` uses a suitable track in place of speech-to-text, and `Transcript.Source` says where the transcript came from.
+- Image metadata: `MediaProperties.Metadata` with capture time and offset, GPS, camera, lens, orientation, title, caption, keywords, creator, copyright, and a limited set of raw tags, for JPEG, PNG, TIFF, WebP, and HEIC, on `/v1.0/image` and `/v1.0/probe`. Damaged metadata gives a warning.
+- Frame selection: `VideoAnalysisRequest.FrameSelection` with `Mode: "Quality"` picks sharp, well-exposed, distinct frames without a model. `Even` remains the default.
+- Speaker labels: `Transcribe.Diarize.Enable`, `Transcript.Segments[].Speaker`, and `Transcript.SpeakerScope`, with a new `Polyvox` transcription provider and `EndpointResponse.SupportsDiarization`.
+- Settings: `Media.TesseractPath`, `Media.OcrLanguage`, `Media.OcrTimeoutMs`, `Media.MaxParallelOcr`, `Media.OcrMaxEdge`, `Inference.Endpoints[].MaxAudioSeconds`, and `Inference.Endpoints[].MaxUploadBytes`.
+- Telemetry: `keyframe.ocr.invocations` and `keyframe.ocr.duration`, the stages `ImageMetadata`, `Ocr`, `Subtitles`, and `FrameSelection`, and Grafana panels for OCR.
+- The dashboard, MCP server, C#, JavaScript, and Python SDKs, OpenAPI document, and Postman collection cover all of the above.
+- Dependencies: the MetadataExtractor NuGet package (Apache-2.0, with XmpCore, BSD). The server image adds Tesseract (Apache-2.0) with twelve languages.
+
+### Fixed
+
+- PNG, TIFF, and WebP images with an EXIF orientation are now turned upright before a model sees them. The ffmpeg in the Docker image only did this for JPEG.
+- GPS positions are removed from responses stored in request history, and inline media in stored request bodies is replaced with its length.
+
+## v0.1.0 (alpha)
+
+First development release.
 
 ### Added
 

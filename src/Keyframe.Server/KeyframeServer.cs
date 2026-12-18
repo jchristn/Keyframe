@@ -148,6 +148,17 @@ namespace Keyframe.Server
                 _Logging.Debug(Header + "ffmpeg check failed: " + ex.Message);
             }
 
+            try
+            {
+                _Context.OcrVersion = await _Analysis.Tesseract.GetVersionAsync(token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _Logging.Debug(Header + "tesseract check failed: " + ex.Message);
+            }
+
+            if (_Context.OcrVersion == null) _Logging.Info(Header + "tesseract was not found at '" + settings.Media.TesseractPath + "'; OCR requests will fail until it is installed");
+            else _Logging.Info(Header + _Context.OcrVersion);
             if (_Context.FfmpegVersion == null) _Logging.Warn(Header + "ffmpeg was not found at '" + settings.Media.FfmpegPath + "'; media routes will fail until it is installed");
             else _Logging.Info(Header + _Context.FfmpegVersion);
 

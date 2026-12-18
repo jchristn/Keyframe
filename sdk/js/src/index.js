@@ -3,7 +3,7 @@
 // The API key is held in a private field and is never logged or exposed.
 
 /** SDK version. */
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 /** Default server base URL. */
 export const DEFAULT_BASE_URL = 'http://127.0.0.1:8700';

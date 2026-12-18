@@ -8,7 +8,7 @@ namespace Keyframe.Server.Classes
     public static class ServerVersion
     {
         /// <summary>
-        /// Version string, for example "0.1.0".
+        /// Version string, for example "0.2.0".
         /// </summary>
         public static string Value
         {

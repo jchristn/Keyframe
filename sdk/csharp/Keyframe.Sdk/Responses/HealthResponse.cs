@@ -44,6 +44,11 @@ namespace Keyframe.Sdk.Responses
         public string? FfmpegVersion { get; set; } = null;
 
         /// <summary>
+        /// OCR engine version, or null when tesseract is not installed. Only OCR needs it, so it does not affect Status.
+        /// </summary>
+        public string? OcrVersion { get; set; } = null;
+
+        /// <summary>
         /// Database provider in use.
         /// </summary>
         public string Database { get; set; } = String.Empty;

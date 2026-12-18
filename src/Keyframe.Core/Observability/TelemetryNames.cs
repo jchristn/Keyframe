@@ -61,6 +61,16 @@ namespace Keyframe.Core.Observability
         public const string FfmpegDuration = "keyframe.ffmpeg.duration";
 
         /// <summary>
+        /// OCR engine invocations, by operation and outcome.
+        /// </summary>
+        public const string OcrInvocations = "keyframe.ocr.invocations";
+
+        /// <summary>
+        /// OCR engine duration in seconds, by operation.
+        /// </summary>
+        public const string OcrDuration = "keyframe.ocr.duration";
+
+        /// <summary>
         /// Jobs finished, by outcome.
         /// </summary>
         public const string JobsTotal = "keyframe.jobs.total";

@@ -4,7 +4,7 @@
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <RootNamespace>Keyframe.Sdk</RootNamespace>
     <AssemblyName>Keyframe.Sdk</AssemblyName>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <Authors>Joel Christner</Authors>
     <Copyright>(c)2026 Joel Christner</Copyright>
     <Description>C# client SDK for Keyframe: summaries and typed metadata fields extracted from images and video.</Description>

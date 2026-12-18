@@ -49,11 +49,27 @@ namespace Keyframe.Core.Media
             }
         }
 
+        /// <summary>
+        /// Maximum chapters reported. Default 1000. Minimum 0, maximum 100000.
+        /// </summary>
+        public int MaxChapters
+        {
+            get
+            {
+                return _MaxChapters;
+            }
+            set
+            {
+                _MaxChapters = Math.Clamp(value, 0, 100000);
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
         private readonly FfmpegRunner _Runner;
+        private int _MaxChapters = 1000;
         private int _MaxTags = 64;
         private int _MaxTagValueLength = 512;
 
@@ -95,7 +111,7 @@ namespace Keyframe.Core.Media
 
             FfmpegResult result = await _Runner.RunFfprobeCheckedAsync(
                 "probe",
-                new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path },
+                new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path },
                 token).ConfigureAwait(false);
 
             FfprobeOutput? output;
@@ -150,6 +166,8 @@ namespace Keyframe.Core.Media
                 if (video != null) props.FrameRate = ParseRate(video.AverageFrameRate) ?? ParseRate(video.RealFrameRate);
             }
 
+            AddChapters(props, output.Chapters);
+            AddSubtitleTracks(props, streams);
             AddTags(props.Tags, output.Format?.Tags);
             if (video != null) AddTags(props.Tags, video.Tags);
             if (audio != null) AddTags(props.Tags, audio.Tags);
@@ -159,6 +177,59 @@ namespace Keyframe.Core.Media
         #endregion
 
         #region Private-Methods
+
+        private void AddChapters(MediaProperties props, List<FfprobeChapter>? chapters)
+        {
+            if (chapters == null) return;
+            foreach (FfprobeChapter chapter in chapters)
+            {
+                if (props.Chapters.Count >= _MaxChapters) return;
+                double? start = ParseDouble(chapter.StartTime);
+                double? end = ParseDouble(chapter.EndTime);
+                if (!start.HasValue || !end.HasValue || end.Value < start.Value) continue;
+                props.Chapters.Add(new ChapterInfo
+                {
+                    Index = props.Chapters.Count,
+                    Title = Clip(FindTag(chapter.Tags, "title")),
+                    StartMs = Math.Max(0L, (long)Math.Round(start.Value * 1000.0)),
+                    EndMs = Math.Max(0L, (long)Math.Round(end.Value * 1000.0))
+                });
+            }
+        }
+
+        private void AddSubtitleTracks(MediaProperties props, List<FfprobeStream> streams)
+        {
+            foreach (FfprobeStream stream in streams.Where(s => s.CodecType == "subtitle"))
+            {
+                props.SubtitleTracks.Add(new SubtitleTrackInfo
+                {
+                    Index = props.SubtitleTracks.Count,
+                    StreamIndex = stream.Index,
+                    Codec = stream.CodecName,
+                    Language = Clip(FindTag(stream.Tags, "language")),
+                    Title = Clip(FindTag(stream.Tags, "title") ?? FindTag(stream.Tags, "handler_name")),
+                    Default = stream.Disposition != null && stream.Disposition.Default != 0,
+                    Forced = stream.Disposition != null && stream.Disposition.Forced != 0,
+                    TextBased = SubtitleExtractor.IsTextCodec(stream.CodecName)
+                });
+            }
+        }
+
+        private static string? FindTag(Dictionary<string, string>? tags, string name)
+        {
+            if (tags == null) return null;
+            foreach (KeyValuePair<string, string> kvp in tags)
+            {
+                if (String.Equals(kvp.Key, name, StringComparison.OrdinalIgnoreCase) && !String.IsNullOrWhiteSpace(kvp.Value)) return kvp.Value.Trim();
+            }
+
+            return null;
+        }
+
+        private string? Clip(string? value)
+        {
+            return value != null && value.Length > _MaxTagValueLength ? value.Substring(0, _MaxTagValueLength) : value;
+        }
 
         private static MediaKindEnum InferKind(string? formatName, FfprobeStream? video, FfprobeStream? audio)
         {

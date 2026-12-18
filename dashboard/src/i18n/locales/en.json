@@ -766,7 +766,9 @@
       "audioInputHelp": "Accepts audio on chat, so it can be a listening endpoint and hear scene audio.",
       "transcription": "Transcription",
       "transcriptionHelp": "Turns speech into text.",
-      "noAudioInputHelp": "This provider cannot take audio input, so it cannot be a listening endpoint."
+      "noAudioInputHelp": "This provider cannot take audio input, so it cannot be a listening endpoint.",
+      "diarization": "Label speakers",
+      "diarizationHelp": "Can label speakers in transcripts."
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "Max output tokens",
           "Active": "Active",
           "MaxInlineMediaBytes": "Max inline media per call",
-          "MaxListenSeconds": "Listen budget (seconds)"
+          "MaxListenSeconds": "Listen budget (seconds)",
+          "MaxAudioSeconds": "Max audio per diarized request (seconds)",
+          "MaxUploadBytes": "Max upload per diarized request (bytes)"
         },
         "DefaultListening": "Default listening endpoint",
         "HealthProbeIntervalMs": "Health probe interval (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "Min silence (ms)",
         "ClippingTruePeakDbtp": "Clipping true peak (dBTP)",
         "ClippingMinPeaksPerMinute": "Clipping peaks per minute",
-        "MonoMaxSideDb": "Mono threshold (dB)"
+        "MonoMaxSideDb": "Mono threshold (dB)",
+        "TesseractPath": "tesseract path",
+        "OcrLanguage": "Default OCR language",
+        "OcrTimeoutMs": "OCR timeout per image",
+        "MaxParallelOcr": "Max parallel OCR processes",
+        "OcrMaxEdge": "OCR max edge (pixels)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Max concurrent jobs",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "Measurement thresholds",
         "help": "Thresholds behind the silence, clipping, and mono figures in Measurements."
+      },
+      "ocr": {
+        "title": "Text recognition (OCR)",
+        "help": "Reading text from images and video with tesseract."
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "Who am I",
       "dashboard": "This dashboard"
-    }
+    },
+    "ocr": "Text recognition (OCR)",
+    "ocrMissingHelp": "Install tesseract on the server host, or set Media.TesseractPath in Settings. Only OCR needs it."
   },
   "notFound": {
     "title": "Page not found",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Resolve",
@@ -1297,7 +1313,11 @@
       "Measure": "Measure",
       "SectionDetection": "Section detection",
       "ListenExtraction": "Listening audio",
-      "Sections": "Sections"
+      "Sections": "Sections",
+      "ImageMetadata": "Image metadata",
+      "Ocr": "Text recognition",
+      "Subtitles": "Subtitles",
+      "FrameSelection": "Frame selection"
     },
     "progressStage": {
       "Queued": "Queued",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "Detecting sections",
       "Listen": "Preparing listening audio",
       "ListenExtraction": "Preparing listening audio",
-      "Sections": "Analyzing sections"
+      "Sections": "Analyzing sections",
+      "Ocr": "Recognizing text",
+      "Subtitles": "Extracting subtitles",
+      "FrameSelection": "Choosing frames"
     },
     "purpose": {
       "Summarize": "Summarize",
@@ -1807,5 +1830,64 @@
     "results": "Section results",
     "fields": "Section fields",
     "transcript": "Transcript during this section"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Text recognition",
+      "enable": "Recognize text (OCR)",
+      "help": "Reads text with Tesseract, not a model. Each language must be installed on the server.",
+      "languages": "Languages",
+      "languagesHelp": "Tesseract codes separated by commas, such as eng, deu. Leave empty for the server default.",
+      "languagesInvalid": "Use up to 8 codes such as eng or chi_sim.",
+      "interval": "Sample interval (ms)",
+      "maxFrames": "Max frames",
+      "context": "Give the text to the models",
+      "none": "No text was recognized.",
+      "tab": "Text"
+    },
+    "columns": {
+      "time": "Time",
+      "position": "Position",
+      "text": "Text",
+      "confidence": "Confidence"
+    },
+    "subtitles": {
+      "enable": "Extract embedded subtitles",
+      "tab": "Subtitles",
+      "none": "The video has no subtitle tracks.",
+      "imageBased": "Image-based track: listed, not extracted.",
+      "notExtracted": "This track could not be extracted.",
+      "default": "default",
+      "forced": "forced",
+      "asTranscript": "Use a subtitle track as the transcript when one is suitable"
+    },
+    "speakers": {
+      "enable": "Label speakers",
+      "help": "Needs a transcription endpoint that supports speaker labels, such as Polyvox.",
+      "chunk": "The audio was sent in parts. Speaker labels are comparable only within a part."
+    },
+    "source": {
+      "SpeechToText": "Source: speech-to-text",
+      "SubtitleTrack": "Source: embedded subtitle track"
+    },
+    "frames": {
+      "quality": "Choose sharp, distinct frames",
+      "help": "Scores extra candidate frames and skips blurred, badly exposed, or repeated ones. Takes longer."
+    },
+    "chapters": "Chapters",
+    "subtitleTracks": "Subtitle tracks",
+    "metadata": {
+      "heading": "Image metadata",
+      "captureTime": "Captured",
+      "location": "Location",
+      "camera": "Camera",
+      "lens": "Lens",
+      "orientation": "Orientation",
+      "title": "Title",
+      "caption": "Caption",
+      "keywords": "Keywords",
+      "creator": "Creator",
+      "copyright": "Copyright"
+    }
   }
 }

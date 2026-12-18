@@ -6,6 +6,7 @@ import JsonViewer from './JsonViewer';
 import StatusBadge from './StatusBadge';
 import CopyButton from './CopyButton';
 import TelemetryWaterfall, { ModelCallTable, TelemetryTotals } from './TelemetryWaterfall';
+import { ContainerDetails, OcrPanel } from './EvidenceParts';
 import SectionTimeline from './SectionTimeline';
 import { useLocale } from '../i18n';
 import { formatBytes, formatDuration, formatList, formatNumber, formatPercent, formatTimestamp } from '../i18n/formatters';
@@ -517,6 +518,7 @@ export function PropertiesGrid({ properties }) {
           </div>
         ) : null}
       </dl>
+      <ContainerDetails properties={p} />
       {tags.length ? (
         <>
           <div className="section-label">{t('properties.tags')}</div>
@@ -762,6 +764,7 @@ export function AnalysisResultTabs({ response, filename = 'keyframe-result.json'
   const tabs = [
     { id: 'results', label: t('results.tabs.results') },
     { id: 'fields', label: t('results.tabs.fields'), badge: invalid ? invalid : null },
+    response.Ocr ? { id: 'ocr', label: t('evidence.ocr.tab') } : null,
     response.Measurements !== undefined ? { id: 'measurements', label: t('results.tabs.measurements') } : null,
     sections ? { id: 'sections', label: t('results.tabs.sections'), badge: sections.length } : null,
     { id: 'telemetry', label: t('results.tabs.telemetry') },
@@ -774,6 +777,7 @@ export function AnalysisResultTabs({ response, filename = 'keyframe-result.json'
       <Tabs tabs={tabs} active={tab} onChange={setTab} label={t('results.title')}>
         {tab === 'results' ? <ResultsList results={response.Results} /> : null}
         {tab === 'fields' ? <FieldsTable fields={response.Fields} /> : null}
+        {tab === 'ocr' ? <OcrPanel ocr={response.Ocr} /> : null}
         {tab === 'measurements' ? <MeasurementsGrid measurements={response.Measurements} failed={!!(response.Errors && response.Errors.length)} /> : null}
         {tab === 'sections' ? <SectionTimeline sections={sections} durationMs={response.Properties && response.Properties.DurationMs} measurements={response.Measurements} listening={response.Listening} /> : null}
         {tab === 'telemetry' ? (

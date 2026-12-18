@@ -18,7 +18,7 @@ GOTO :Done
 
 :Usage
 ECHO Provide a tag argument for the build.
-ECHO Example: build-server.bat v0.1.0
+ECHO Example: build-server.bat v0.2.0
 SET RC=1
 
 :Done

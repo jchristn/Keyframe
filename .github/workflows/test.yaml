@@ -75,10 +75,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Install ffmpeg
+      - name: Install ffmpeg and tesseract
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
           ffmpeg -hide_banner -version | head -n 1
 
       - name: Restore
@@ -108,7 +108,7 @@ jobs:
           path: results-*.json
 
   desktop:
-    # Full suite on SQLite. Media cases need ffmpeg; without it they are reported as skipped with a reason.
+    # Full suite on SQLite. Media cases need ffmpeg, and OCR cases need tesseract (not installed on Windows); without them they are reported as skipped with a reason.
     name: Full suite (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -129,10 +129,10 @@ jobs:
           choco install ffmpeg -y --no-progress
           ffmpeg -hide_banner -version
 
-      - name: Install ffmpeg (macOS)
+      - name: Install ffmpeg and tesseract (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install ffmpeg
+          brew install ffmpeg tesseract
           ffmpeg -hide_banner -version | head -n 1
 
       - name: Restore
@@ -220,10 +220,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install ffmpeg
+      - name: Install ffmpeg and tesseract
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
 
       - name: Build server
         run: dotnet build src/Keyframe.Server -c Release

@@ -41,5 +41,10 @@ namespace Keyframe.McpServer.Tools.Inputs
         /// Endpoint and model selection.
         /// </summary>
         public ModelSelection? Model { get; set; } = null;
+
+        /// <summary>
+        /// Text recognition options.
+        /// </summary>
+        public OcrSpec? Ocr { get; set; } = null;
     }
 }

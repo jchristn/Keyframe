@@ -24,6 +24,10 @@ namespace Keyframe.Core.Analysis
     {
         #region Private-Members
 
+        private const long MaxRequestSeconds = 43200L;
+
+        // 16 kHz 16-bit mono is 32000 bytes per second; FLAC falls back to raw samples for noise, plus frame headers.
+        private const long WorstCaseBytesPerSecond = 33000L;
         private readonly AudioExtractor _Audio;
 
         #endregion
@@ -81,11 +85,16 @@ namespace Keyframe.Core.Analysis
             ArgumentNullException.ThrowIfNull(context);
             if (String.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
 
+            bool diarize = spec.Diarize.Enable && client.SupportsDiarization;
+            if (spec.Diarize.Enable && !diarize)
+                context.AddWarning("Endpoint '" + client.EndpointName + "' (" + client.Provider + ") cannot label speakers; the transcript has no speaker labels.");
+            int chunkSeconds = diarize ? DiarizedChunkSeconds(client, durationMs) : settings.Media.TranscriptionChunkSeconds;
+
             context.ReportProgress("AudioExtraction", 0, 1, progressStart);
             List<AudioChunk> chunks;
             using (StageTimer stage = context.BeginStage(AnalysisStageEnum.AudioExtraction))
             {
-                chunks = await _Audio.ExtractAsync(path, workspace.CreateSubdirectory("audio"), settings.Media.TranscriptionChunkSeconds, token).ConfigureAwait(false);
+                chunks = await _Audio.ExtractAsync(path, workspace.CreateSubdirectory("audio"), chunkSeconds, token).ConfigureAwait(false);
             }
 
             TranscriptResult transcript = new TranscriptResult { Language = spec.Language };
@@ -95,31 +104,72 @@ namespace Keyframe.Core.Analysis
                 double span = Math.Max(0, progressEnd - progressStart);
                 List<Task<List<TranscriptSegmentResult>>> tasks = chunks.Select(chunk => Task.Run(async () =>
                 {
-                    long chunkDuration = Math.Min(settings.Media.TranscriptionChunkSeconds * 1000L, Math.Max(1, durationMs - chunk.OffsetMs));
-                    List<TranscriptSegmentResult> segments = await TranscribeChunkAsync(client, chunk, chunkDuration, spec, transcript, settings, context, token).ConfigureAwait(false);
+                    long chunkDuration = Math.Min(chunkSeconds * 1000L, Math.Max(1, durationMs - chunk.OffsetMs));
+                    List<TranscriptSegmentResult> segments = await TranscribeChunkAsync(client, chunk, chunkDuration, spec, diarize, transcript, settings, context, token).ConfigureAwait(false);
                     int done = Interlocked.Increment(ref completed);
                     context.ReportProgress("Transcribe", done, chunks.Count, progressStart + span * done / chunks.Count);
                     return segments;
                 }, token)).ToList();
 
                 List<TranscriptSegmentResult>[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
+                if (chunks.Count > 1) PrefixSpeakers(results);
                 transcript.Segments = results.SelectMany(r => r).OrderBy(s => s.StartMs).ToList();
                 transcript.Text = String.Join(" ", transcript.Segments.Select(s => s.Text.Trim()).Where(s => s.Length > 0));
+                SetSpeakerScope(transcript, chunks.Count, context);
                 if (context.HasErrors()) stage.Fail("transcription errors");
             }
 
             return transcript;
         }
 
+        /// <summary>
+        /// Length of each request when speakers are labeled. Labels restart with every request, so the whole recording is
+        /// sent at once unless it exceeds the provider's duration or upload limit.
+        /// </summary>
+        /// <param name="client">Transcription client.</param>
+        /// <param name="durationMs">Media duration in milliseconds.</param>
+        /// <returns>Chunk length in seconds. At least the recording length when it fits in one request.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when client is null.</exception>
+        public static int DiarizedChunkSeconds(ITranscriptionClient client, long durationMs)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+            long limit = Math.Min(MaxRequestSeconds, client.MaxAudioSeconds ?? MaxRequestSeconds);
+            if (client.MaxUploadBytes.HasValue) limit = Math.Min(limit, (client.MaxUploadBytes.Value - 65536L) / WorstCaseBytesPerSecond);
+            limit = Math.Max(1L, limit);
+            long whole = Math.Max(1L, (durationMs + 999L) / 1000L);
+
+            // One spare second keeps a rounded duration from leaving a sliver in a second chunk.
+            return (int)(durationMs <= limit * 1000L ? whole + 1L : limit);
+        }
+
         #endregion
 
         #region Private-Methods
+
+        private static void PrefixSpeakers(List<TranscriptSegmentResult>[] results)
+        {
+            for (int i = 0; i < results.Length; i++)
+            {
+                string prefix = "CHUNK_" + (i + 1).ToString("D2", System.Globalization.CultureInfo.InvariantCulture) + "/";
+                foreach (TranscriptSegmentResult segment in results[i].Where(s => s.Speaker != null)) segment.Speaker = prefix + segment.Speaker;
+            }
+        }
+
+        private static void SetSpeakerScope(TranscriptResult transcript, int chunks, AnalysisContext context)
+        {
+            if (!transcript.Segments.Any(s => s.Speaker != null)) return;
+            transcript.SpeakerScope = chunks > 1 ? SpeakerScopeEnum.Chunk : SpeakerScopeEnum.Recording;
+            if (chunks > 1)
+                context.AddWarning("The audio exceeds what the transcription endpoint takes in one request and was sent in " + chunks +
+                    " parts. Speaker labels are comparable only within a part.");
+        }
 
         private async Task<List<TranscriptSegmentResult>> TranscribeChunkAsync(
             ITranscriptionClient client,
             AudioChunk chunk,
             long chunkDurationMs,
             TranscribeSpec spec,
+            bool diarize,
             TranscriptResult transcript,
             KeyframeSettings settings,
             AnalysisContext context,
@@ -158,7 +208,8 @@ namespace Keyframe.Core.Analysis
                         DurationMs = chunkDurationMs,
                         Model = spec.Model,
                         Language = spec.Language,
-                        Prompt = spec.Prompt
+                        Prompt = spec.Prompt,
+                        Diarize = diarize
                     }, token).ConfigureAwait(false);
                     attemptWatch.Stop();
 
@@ -193,6 +244,11 @@ namespace Keyframe.Core.Analysis
             KeyframeMetrics.RecordModelCall("transcribe", client.Provider.ToString().ToLowerInvariant(), telemetry.Success ? "success" : "failure", sw.Elapsed.TotalSeconds, null, null);
             context.AddModelCall(telemetry);
 
+            if (response != null && chunk.Index == 0)
+            {
+                foreach (string warning in response.Warnings) context.AddWarning(warning);
+            }
+
             List<TranscriptSegmentResult> segments = new List<TranscriptSegmentResult>();
             if (response == null || !response.Success)
             {
@@ -208,7 +264,7 @@ namespace Keyframe.Core.Analysis
             if (response.Segments.Count > 0)
             {
                 foreach (TranscriptionSegment s in response.Segments)
-                    segments.Add(new TranscriptSegmentResult { StartMs = chunk.OffsetMs + s.StartMs, EndMs = chunk.OffsetMs + s.EndMs, Text = s.Text });
+                    segments.Add(new TranscriptSegmentResult { StartMs = chunk.OffsetMs + s.StartMs, EndMs = chunk.OffsetMs + s.EndMs, Text = s.Text, Speaker = s.Speaker });
             }
             else if (!String.IsNullOrWhiteSpace(response.Text))
             {

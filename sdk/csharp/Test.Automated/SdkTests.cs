@@ -85,6 +85,8 @@ namespace Test.Automated
             await runner.RunAsync("probe image", ProbeImageAsync).ConfigureAwait(false);
             await runner.RunAsync("probe video", ProbeVideoAsync).ConfigureAwait(false);
             await runner.RunAsync("probe without media is 400", ProbeInvalidAsync).ConfigureAwait(false);
+            await runner.RunAsync("OCR returns text, or a function error when the server has no tesseract", OcrAsync).ConfigureAwait(false);
+            await runner.RunAsync("video subtitles, speaker labels, and quality frame selection", SpeakersAndFramesAsync).ConfigureAwait(false);
 
             Console.WriteLine("Video and jobs");
             await runner.RunAsync("video job lifecycle (202, poll, result, list, delete)", VideoLifecycleAsync).ConfigureAwait(false);
@@ -416,6 +418,34 @@ namespace Test.Automated
             Check.Equal(MediaKindEnum.Image, props.MediaKind, "MediaKind");
             Check.Equal<int?>(640, props.Width, "Width");
             Check.True(!String.IsNullOrEmpty(props.Sha256), "Sha256 missing");
+        }
+
+        private async Task OcrAsync()
+        {
+            RequireFixtures();
+            HealthResponse health = await _User.Health.GetAsync(_Token).ConfigureAwait(false);
+            ImageAnalysisRequest request = new ImageAnalysisRequest { Image = await MediaSources.FromFileAsync(_Fixtures.ImagePath, null, _Token).ConfigureAwait(false) };
+            request.Functions.Ocr.Enable = true;
+            ImageAnalysisResponse result = await _User.Image.AnalyzeAsync(request, _Token).ConfigureAwait(false);
+            if (health.OcrVersion != null) Check.True(result.Ocr != null && result.Ocr.Width > 0, "OCR result missing");
+            else Check.True(!result.Success && result.Errors.Any(e => e.StartsWith("Ocr: ", StringComparison.Ordinal)), "OCR error missing");
+            request.Functions.Ocr.Languages = new List<string> { "not a code" };
+            await Check.ThrowsApiAsync(400, () => _User.Image.AnalyzeAsync(request, _Token)).ConfigureAwait(false);
+        }
+
+        private async Task SpeakersAndFramesAsync()
+        {
+            VideoAnalysisRequest request = await VideoRequestAsync(_Fixtures.VideoPath, false).ConfigureAwait(false);
+            request.FrameSelection.Mode = FrameSelectionModeEnum.Quality;
+            request.Functions.Subtitles.Enable = true;
+            request.Functions.Transcribe.Subtitles.Enable = true;
+            request.Functions.Transcribe.Diarize.Enable = true;
+            VideoAnalysisResponse result = await _User.Video.AnalyzeAndWaitAsync(request, 200, 120000, _Token).ConfigureAwait(false);
+            CheckVideoResult(result);
+            Check.True(result.Subtitles != null && !result.Subtitles.Any() && !result.Properties!.Chapters.Any(), "Subtitles should be empty, not missing");
+            Check.Equal(TranscriptSourceEnum.SpeechToText, result.Transcript!.Source, "Transcript.Source");
+            Check.Equal((SpeakerScopeEnum?)SpeakerScopeEnum.Recording, result.Transcript.SpeakerScope, "SpeakerScope");
+            Check.Equal("SPEAKER_00", result.Transcript.Segments[0].Speaker, "Speaker");
         }
 
         private async Task ProbeVideoAsync()

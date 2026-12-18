@@ -766,7 +766,9 @@
       "audioInputHelp": "Accetta audio nella chat, quindi può essere un endpoint di ascolto e ascoltare l'audio delle scene.",
       "transcription": "Trascrizione",
       "transcriptionHelp": "Converte il parlato in testo.",
-      "noAudioInputHelp": "Questo provider non accetta input audio, quindi non può essere un endpoint di ascolto."
+      "noAudioInputHelp": "Questo provider non accetta input audio, quindi non può essere un endpoint di ascolto.",
+      "diarization": "Etichetta i parlanti",
+      "diarizationHelp": "Può etichettare i parlanti nelle trascrizioni."
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "Token di output massimi",
           "Active": "Attivo",
           "MaxInlineMediaBytes": "Media inline massimi per chiamata",
-          "MaxListenSeconds": "Budget di ascolto (secondi)"
+          "MaxListenSeconds": "Budget di ascolto (secondi)",
+          "MaxAudioSeconds": "Audio massimo per richiesta con parlanti (secondi)",
+          "MaxUploadBytes": "Caricamento massimo per richiesta con parlanti (byte)"
         },
         "DefaultListening": "Endpoint di ascolto predefinito",
         "HealthProbeIntervalMs": "Intervallo controllo stato (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "Silenzio minimo (ms)",
         "ClippingTruePeakDbtp": "True peak di clipping (dBTP)",
         "ClippingMinPeaksPerMinute": "Picchi di clipping al minuto",
-        "MonoMaxSideDb": "Soglia mono (dB)"
+        "MonoMaxSideDb": "Soglia mono (dB)",
+        "TesseractPath": "Percorso di tesseract",
+        "OcrLanguage": "Lingua OCR predefinita",
+        "OcrTimeoutMs": "Timeout OCR per immagine",
+        "MaxParallelOcr": "Massimo di processi OCR paralleli",
+        "OcrMaxEdge": "Lato massimo per l'OCR (pixel)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Job simultanei massimi",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "Soglie di misurazione",
         "help": "Soglie alla base dei valori di silenzio, clipping e mono in Misurazioni."
+      },
+      "ocr": {
+        "title": "Riconoscimento del testo (OCR)",
+        "help": "Lettura del testo da immagini e video con tesseract."
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "Chi sono",
       "dashboard": "Questa dashboard"
-    }
+    },
+    "ocr": "Riconoscimento del testo (OCR)",
+    "ocrMissingHelp": "Installa tesseract sul server oppure imposta Media.TesseractPath nelle Impostazioni. Serve solo all'OCR."
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Risoluzione",
@@ -1297,7 +1313,11 @@
       "Measure": "Misurazione",
       "SectionDetection": "Rilevamento delle sezioni",
       "ListenExtraction": "Audio di ascolto",
-      "Sections": "Sezioni"
+      "Sections": "Sezioni",
+      "ImageMetadata": "Metadati dell'immagine",
+      "Ocr": "Riconoscimento del testo",
+      "Subtitles": "Sottotitoli",
+      "FrameSelection": "Selezione dei fotogrammi"
     },
     "progressStage": {
       "Queued": "In coda",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "Rilevamento delle sezioni",
       "Listen": "Preparazione dell'audio di ascolto",
       "ListenExtraction": "Preparazione dell'audio di ascolto",
-      "Sections": "Analisi delle sezioni"
+      "Sections": "Analisi delle sezioni",
+      "Ocr": "Riconoscimento del testo in corso",
+      "Subtitles": "Estrazione dei sottotitoli",
+      "FrameSelection": "Scelta dei fotogrammi"
     },
     "purpose": {
       "Summarize": "Riepilogo",
@@ -1807,5 +1830,64 @@
     "results": "Risultati della sezione",
     "fields": "Campi della sezione",
     "transcript": "Trascrizione durante questa sezione"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Riconoscimento del testo",
+      "enable": "Riconosci il testo (OCR)",
+      "help": "Legge il testo con Tesseract, non con un modello. Ogni lingua deve essere installata sul server.",
+      "languages": "Lingue",
+      "languagesHelp": "Codici Tesseract separati da virgole, ad esempio eng, deu. Lascia vuoto per il valore del server.",
+      "languagesInvalid": "Usa al massimo 8 codici, ad esempio eng o chi_sim.",
+      "interval": "Intervallo di campionamento (ms)",
+      "maxFrames": "Numero massimo di fotogrammi",
+      "context": "Fornisci il testo ai modelli",
+      "none": "Nessun testo riconosciuto.",
+      "tab": "Testo"
+    },
+    "columns": {
+      "time": "Tempo",
+      "position": "Posizione",
+      "text": "Testo",
+      "confidence": "Affidabilità"
+    },
+    "subtitles": {
+      "enable": "Estrai i sottotitoli incorporati",
+      "tab": "Sottotitoli",
+      "none": "Il video non ha tracce di sottotitoli.",
+      "imageBased": "Traccia basata su immagini: elencata, non estratta.",
+      "notExtracted": "Impossibile estrarre questa traccia.",
+      "default": "predefinita",
+      "forced": "forzata",
+      "asTranscript": "Usa una traccia di sottotitoli come trascrizione quando ce n'è una adatta"
+    },
+    "speakers": {
+      "enable": "Etichetta i parlanti",
+      "help": "Richiede un endpoint di trascrizione che supporti le etichette dei parlanti, come Polyvox.",
+      "chunk": "L'audio è stato inviato in più parti. Le etichette dei parlanti sono confrontabili solo all'interno di una parte."
+    },
+    "source": {
+      "SpeechToText": "Origine: riconoscimento vocale",
+      "SubtitleTrack": "Origine: traccia di sottotitoli incorporata"
+    },
+    "frames": {
+      "quality": "Scegli fotogrammi nitidi e distinti",
+      "help": "Valuta altri fotogrammi candidati e scarta quelli sfocati, mal esposti o ripetuti. Richiede più tempo."
+    },
+    "chapters": "Capitoli",
+    "subtitleTracks": "Tracce di sottotitoli",
+    "metadata": {
+      "heading": "Metadati dell'immagine",
+      "captureTime": "Data di scatto",
+      "location": "Posizione",
+      "camera": "Fotocamera",
+      "lens": "Obiettivo",
+      "orientation": "Orientamento",
+      "title": "Titolo",
+      "caption": "Didascalia",
+      "keywords": "Parole chiave",
+      "creator": "Autore",
+      "copyright": "Diritti d'autore"
+    }
   }
 }

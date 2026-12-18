@@ -755,7 +755,9 @@
       "audioInputHelp": "Menerima audio melalui sembang, jadi ia boleh menjadi titik akhir pendengaran dan mendengar audio adegan.",
       "transcription": "Transkripsi",
       "transcriptionHelp": "Menukar pertuturan kepada teks.",
-      "noAudioInputHelp": "Penyedia ini tidak boleh menerima input audio, jadi ia tidak boleh menjadi titik akhir pendengaran."
+      "noAudioInputHelp": "Penyedia ini tidak boleh menerima input audio, jadi ia tidak boleh menjadi titik akhir pendengaran.",
+      "diarization": "Label penutur",
+      "diarizationHelp": "Boleh melabel penutur dalam transkrip."
     }
   },
   "requestHistory": {
@@ -1084,7 +1086,9 @@
           "MaxOutputTokens": "Token output maks",
           "Active": "Aktif",
           "MaxInlineMediaBytes": "Media sebaris maks setiap panggilan",
-          "MaxListenSeconds": "Bajet dengar (saat)"
+          "MaxListenSeconds": "Bajet dengar (saat)",
+          "MaxAudioSeconds": "Audio maksimum setiap permintaan berlabel penutur (saat)",
+          "MaxUploadBytes": "Muat naik maksimum setiap permintaan berlabel penutur (bait)"
         },
         "DefaultListening": "Titik akhir pendengaran lalai",
         "HealthProbeIntervalMs": "Selang semakan kesihatan (ms)",
@@ -1115,7 +1119,12 @@
         "MeasureMinSilenceMs": "Senyap min (ms)",
         "ClippingTruePeakDbtp": "Puncak sebenar klip (dBTP)",
         "ClippingMinPeaksPerMinute": "Puncak klip seminit",
-        "MonoMaxSideDb": "Ambang mono (dB)"
+        "MonoMaxSideDb": "Ambang mono (dB)",
+        "TesseractPath": "Laluan tesseract",
+        "OcrLanguage": "Bahasa OCR lalai",
+        "OcrTimeoutMs": "Had masa OCR setiap imej",
+        "MaxParallelOcr": "Proses OCR selari maksimum",
+        "OcrMaxEdge": "Sisi maksimum OCR (piksel)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Kerja serentak maks",
@@ -1171,6 +1180,10 @@
       "measure": {
         "title": "Ambang ukuran",
         "help": "Ambang di sebalik angka senyap, klip, dan mono dalam Ukuran."
+      },
+      "ocr": {
+        "title": "Pengecaman teks (OCR)",
+        "help": "Membaca teks daripada imej dan video dengan tesseract."
       }
     }
   },
@@ -1204,7 +1217,9 @@
       "swagger": "Swagger UI",
       "whoami": "Siapa saya",
       "dashboard": "Papan pemuka ini"
-    }
+    },
+    "ocr": "Pengecaman teks (OCR)",
+    "ocrMissingHelp": "Pasang tesseract pada hos pelayan, atau tetapkan Media.TesseractPath dalam Tetapan. Hanya OCR memerlukannya."
   },
   "notFound": {
     "title": "Halaman tidak ditemui",
@@ -1264,7 +1279,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Selesaikan",
@@ -1281,7 +1297,11 @@
       "Measure": "Ukur",
       "SectionDetection": "Pengesanan bahagian",
       "ListenExtraction": "Audio pendengaran",
-      "Sections": "Bahagian"
+      "Sections": "Bahagian",
+      "ImageMetadata": "Metadata imej",
+      "Ocr": "Pengecaman teks",
+      "Subtitles": "Sari kata",
+      "FrameSelection": "Pemilihan bingkai"
     },
     "progressStage": {
       "Queued": "Dalam baris gilir",
@@ -1301,7 +1321,10 @@
       "SectionDetection": "Mengesan bahagian",
       "Listen": "Menyediakan audio pendengaran",
       "ListenExtraction": "Menyediakan audio pendengaran",
-      "Sections": "Menganalisis bahagian"
+      "Sections": "Menganalisis bahagian",
+      "Ocr": "Mengecam teks",
+      "Subtitles": "Mengekstrak sari kata",
+      "FrameSelection": "Memilih bingkai"
     },
     "purpose": {
       "Summarize": "Ringkaskan",
@@ -1786,5 +1809,64 @@
     "results": "Hasil bahagian",
     "fields": "Medan bahagian",
     "transcript": "Transkrip semasa bahagian ini"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Pengecaman teks",
+      "enable": "Kecam teks (OCR)",
+      "help": "Membaca teks dengan Tesseract, bukan model. Setiap bahasa mesti dipasang pada pelayan.",
+      "languages": "Bahasa",
+      "languagesHelp": "Kod Tesseract dipisahkan dengan koma, seperti eng, deu. Biarkan kosong untuk lalai pelayan.",
+      "languagesInvalid": "Gunakan sehingga 8 kod seperti eng atau chi_sim.",
+      "interval": "Selang pensampelan (ms)",
+      "maxFrames": "Bingkai maksimum",
+      "context": "Berikan teks kepada model",
+      "none": "Tiada teks dikecam.",
+      "tab": "Teks"
+    },
+    "columns": {
+      "time": "Masa",
+      "position": "Kedudukan",
+      "text": "Teks",
+      "confidence": "Keyakinan"
+    },
+    "subtitles": {
+      "enable": "Ekstrak sari kata terbenam",
+      "tab": "Sari kata",
+      "none": "Video ini tiada trek sari kata.",
+      "imageBased": "Trek berasaskan imej: disenaraikan, tidak diekstrak.",
+      "notExtracted": "Trek ini tidak dapat diekstrak.",
+      "default": "lalai",
+      "forced": "paksaan",
+      "asTranscript": "Gunakan trek sari kata sebagai transkrip apabila ada yang sesuai"
+    },
+    "speakers": {
+      "enable": "Label penutur",
+      "help": "Memerlukan titik akhir transkripsi yang menyokong label penutur, seperti Polyvox.",
+      "chunk": "Audio dihantar dalam beberapa bahagian. Label penutur hanya boleh dibandingkan dalam bahagian yang sama."
+    },
+    "source": {
+      "SpeechToText": "Sumber: pertuturan ke teks",
+      "SubtitleTrack": "Sumber: trek sari kata terbenam"
+    },
+    "frames": {
+      "quality": "Pilih bingkai yang tajam dan berbeza",
+      "help": "Menilai bingkai calon tambahan dan melangkau yang kabur, salah dedahan atau berulang. Mengambil masa lebih lama."
+    },
+    "chapters": "Bab",
+    "subtitleTracks": "Trek sari kata",
+    "metadata": {
+      "heading": "Metadata imej",
+      "captureTime": "Masa tangkapan",
+      "location": "Lokasi",
+      "camera": "Kamera",
+      "lens": "Kanta",
+      "orientation": "Orientasi",
+      "title": "Tajuk",
+      "caption": "Kapsyen",
+      "keywords": "Kata kunci",
+      "creator": "Pencipta",
+      "copyright": "Hak cipta"
+    }
   }
 }

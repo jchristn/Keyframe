@@ -53,6 +53,8 @@ namespace Keyframe.Core.Observability
         private static readonly Counter<long> _ModelTokens = _Meter.CreateCounter<long>(TelemetryNames.ModelTokens, "{token}", "Model tokens.");
         private static readonly Counter<long> _FfmpegInvocations = _Meter.CreateCounter<long>(TelemetryNames.FfmpegInvocations, "{invocation}", "ffmpeg and ffprobe invocations.");
         private static readonly Histogram<double> _FfmpegDuration = _Meter.CreateHistogram<double>(TelemetryNames.FfmpegDuration, "s", "ffmpeg and ffprobe duration.");
+        private static readonly Counter<long> _OcrInvocations = _Meter.CreateCounter<long>(TelemetryNames.OcrInvocations, "{invocation}", "OCR engine invocations.");
+        private static readonly Histogram<double> _OcrDuration = _Meter.CreateHistogram<double>(TelemetryNames.OcrDuration, "s", "OCR engine duration.");
         private static readonly Counter<long> _JobsTotal = _Meter.CreateCounter<long>(TelemetryNames.JobsTotal, "{job}", "Jobs finished.");
         private static readonly Counter<long> _AuthRequests = _Meter.CreateCounter<long>(TelemetryNames.AuthRequests, "{request}", "Authentication outcomes.");
         private static readonly Histogram<double> _ModelQueueDuration = _Meter.CreateHistogram<double>(TelemetryNames.ModelQueueDuration, "s", "Time a model call waited on its endpoint concurrency gate.");
@@ -275,6 +277,24 @@ namespace Keyframe.Core.Observability
             {
                 _FfmpegInvocations.Add(1, new KeyValuePair<string, object?>("operation", operation), new KeyValuePair<string, object?>("outcome", outcome));
                 _FfmpegDuration.Record(seconds, new KeyValuePair<string, object?>("operation", operation));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <summary>
+        /// Record an OCR engine invocation.
+        /// </summary>
+        /// <param name="operation">Operation label.</param>
+        /// <param name="outcome">Outcome label.</param>
+        /// <param name="seconds">Duration in seconds.</param>
+        public static void RecordOcr(string operation, string outcome, double seconds)
+        {
+            try
+            {
+                _OcrInvocations.Add(1, new KeyValuePair<string, object?>("operation", operation), new KeyValuePair<string, object?>("outcome", outcome));
+                _OcrDuration.Record(seconds, new KeyValuePair<string, object?>("operation", operation));
             }
             catch (Exception)
             {

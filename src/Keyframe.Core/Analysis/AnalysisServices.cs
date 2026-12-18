@@ -9,7 +9,7 @@ namespace Keyframe.Core.Analysis
 
     /// <summary>
     /// The shared components an analysis needs: media tools, the inference client factory, and the function runner.
-    /// ffmpeg paths are read once at construction; everything else reads current settings on each call.
+    /// ffmpeg and tesseract paths are read once at construction; everything else reads current settings on each call.
     /// Thread safety: safe for concurrent use.
     /// </summary>
     public class AnalysisServices : IDisposable
@@ -97,6 +97,36 @@ namespace Keyframe.Core.Analysis
         public TranscriptionRunner Transcription { get; }
 
         /// <summary>
+        /// Transcripts from subtitle tracks or speech-to-text.
+        /// </summary>
+        public TranscriptProvider Transcripts { get; }
+
+        /// <summary>
+        /// Embedded subtitle extractor.
+        /// </summary>
+        public SubtitleExtractor Subtitles { get; }
+
+        /// <summary>
+        /// EXIF, IPTC, and XMP reader.
+        /// </summary>
+        public ImageMetadataExtractor ImageMetadata { get; }
+
+        /// <summary>
+        /// OCR engine runner.
+        /// </summary>
+        public TesseractRunner Tesseract { get; }
+
+        /// <summary>
+        /// Text recognizer for images and video.
+        /// </summary>
+        public TextRecognizer Text { get; }
+
+        /// <summary>
+        /// Quality-based frame selector.
+        /// </summary>
+        public FrameSelector FrameSelector { get; }
+
+        /// <summary>
         /// Invoked once for every analysis that started, after its response is complete: on success, on failure
         /// (including thrown errors), and on cancellation. The host uses it to persist analytics. Must not block;
         /// exceptions it throws are swallowed. Null disables the notification.
@@ -164,6 +194,12 @@ namespace Keyframe.Core.Analysis
             Invoker = new ModelInvoker(() => Settings().Inference);
             Functions = new MediaFunctions(Invoker);
             Transcription = new TranscriptionRunner(Audio);
+            Subtitles = new SubtitleExtractor(Ffmpeg);
+            Transcripts = new TranscriptProvider(Subtitles, Transcription, Clients);
+            ImageMetadata = new ImageMetadataExtractor();
+            Tesseract = new TesseractRunner(current.Media.TesseractPath);
+            Text = new TextRecognizer(Ffmpeg, Tesseract);
+            FrameSelector = new FrameSelector(Ffmpeg);
         }
 
         #endregion

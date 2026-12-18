@@ -79,15 +79,17 @@ namespace Keyframe.Core.Analysis
             if (errors.Count > 0) throw new RequestValidationException(errors);
 
             KeyframeSettings settings = _Services.Settings();
-            EndpointSettings endpoint = _Services.Clients.ResolveCompletionEndpoint(request.Model?.Endpoint, settings.Inference.DefaultVision);
-            IInferenceClient client = _Services.Clients.GetCompletionClient(endpoint);
+            FunctionsSpec functions = request.Functions;
+            bool modelWork = functions.Summarize.Enable || functions.Extract.Enable;
+            EndpointSettings? endpoint = modelWork ? _Services.Clients.ResolveCompletionEndpoint(request.Model?.Endpoint, settings.Inference.DefaultVision) : null;
+            IInferenceClient? client = endpoint == null ? null : _Services.Clients.GetCompletionClient(endpoint);
             string? model = request.Model?.Name;
 
             AnalysisContext context = new AnalysisContext(MediaKindEnum.Image)
             {
                 Origin = origin,
-                VisionEndpoint = endpoint.Name,
-                VisionModel = model ?? endpoint.Model
+                VisionEndpoint = endpoint?.Name,
+                VisionModel = endpoint == null ? null : model ?? endpoint.Model
             };
             ImageAnalysisResponse response = new ImageAnalysisResponse { MediaKind = MediaKindEnum.Image, RequestId = origin?.RequestId };
             Stopwatch sw = Stopwatch.StartNew();
@@ -99,7 +101,7 @@ namespace Keyframe.Core.Analysis
             using (MediaWorkspace workspace = new MediaWorkspace(settings.Media.TempDirectory))
             {
                 activity?.SetTag("keyframe.analysis_id", response.Id);
-                activity?.SetTag("keyframe.endpoint", endpoint.Name);
+                if (endpoint != null) activity?.SetTag("keyframe.endpoint", endpoint.Name);
 
                 try
                 {
@@ -122,62 +124,36 @@ namespace Keyframe.Core.Analysis
                     properties.SizeBytes = resolved.SizeBytes;
                     properties.Sha256 = resolved.Sha256;
                     properties.ContentType = resolved.ContentType;
+                    using (StageTimer stage = context.BeginStage(AnalysisStageEnum.ImageMetadata))
+                    {
+                        properties.Metadata = await _Services.ImageMetadata.ReadAsync(resolved.Path, token).ConfigureAwait(false);
+                    }
+
+                    if (properties.Metadata != null)
+                    {
+                        foreach (string warning in properties.Metadata.Warnings) context.AddWarning(warning);
+                    }
+
                     if (request.IncludeProperties) response.Properties = properties;
+                    int? orientation = ImageMetadataExtractor.OrientationToApply(resolved.ContentType, properties.Metadata);
 
-                    NormalizedImage normalized;
-                    using (StageTimer stage = context.BeginStage(AnalysisStageEnum.Normalize))
+                    if (functions.Ocr.Enable)
                     {
-                        normalized = await _Services.Normalizer.NormalizeAsync(
-                            resolved.Path,
-                            workspace.PathFor("normalized.jpg"),
-                            settings.Media.ImageMaxEdge,
-                            settings.Media.JpegQuality,
-                            token).ConfigureAwait(false);
-                    }
-
-                    MediaSubject subject = new MediaSubject
-                    {
-                        Noun = "the image",
-                        Description = "One image is attached (" + (properties.Width ?? normalized.Width) + "x" + (properties.Height ?? normalized.Height) + " pixels).",
-                        CallerContext = ContextFormatter.Render(request.Context),
-                        Images = new List<InferenceImage>
+                        using (StageTimer stage = context.BeginStage(AnalysisStageEnum.Ocr))
                         {
-                            new InferenceImage { Data = normalized.Data, MediaType = normalized.MediaType, Sha256 = normalized.Sha256 }
-                        }
-                    };
-
-                    Task<SummaryOutcome>? summaryTask = null;
-                    Task<ExtractionOutcome>? extractTask = null;
-                    FunctionsSpec functions = request.Functions;
-
-                    if (functions.Summarize.Enable)
-                        summaryTask = RunSummaryAsync(client, model, subject, functions.Summarize, context, token);
-                    if (functions.Extract.Enable)
-                        extractTask = RunExtractAsync(client, model, subject, functions.Extract, context, token);
-
-                    if (summaryTask != null)
-                    {
-                        SummaryOutcome summary = await summaryTask.ConfigureAwait(false);
-                        if (summary.Success) response.Results[functions.Summarize.Key] = summary.Text;
-                        else
-                        {
-                            response.Results[functions.Summarize.Key] = null;
-                            context.AddError("Summarize: " + summary.Error);
+                            try
+                            {
+                                response.Ocr = await _Services.Text.RecognizeImageAsync(resolved.Path, properties.Width ?? 0, properties.Height ?? 0, orientation, functions.Ocr, workspace, settings.Media, token).ConfigureAwait(false);
+                            }
+                            catch (MediaProcessingException ex)
+                            {
+                                stage.Fail(ex.Message);
+                                context.AddError("Ocr: " + ex.Message);
+                            }
                         }
                     }
 
-                    if (extractTask != null)
-                    {
-                        ExtractionOutcome extraction = await extractTask.ConfigureAwait(false);
-                        foreach (FieldResult field in extraction.Fields)
-                        {
-                            response.Results[field.Key] = field.Value;
-                            response.Fields.Add(field);
-                            foreach (string warning in field.Warnings) context.AddWarning("Field '" + field.Key + "': " + warning);
-                        }
-
-                        foreach (string error in extraction.Errors) context.AddError("Extract: " + error);
-                    }
+                    if (client != null) await RunModelFunctionsAsync(client, model, request, resolved, properties, orientation, response, workspace, settings, context, token).ConfigureAwait(false);
 
                     response.Success = !context.HasErrors();
                     outcome = response.Success ? (response.Fields.TrueForAll(f => f.Valid) ? "success" : "partial") : "failure";
@@ -208,6 +184,78 @@ namespace Keyframe.Core.Analysis
         #endregion
 
         #region Private-Methods
+
+        private async Task RunModelFunctionsAsync(
+            IInferenceClient client,
+            string? model,
+            ImageAnalysisRequest request,
+            ResolvedMedia resolved,
+            MediaProperties properties,
+            int? orientation,
+            ImageAnalysisResponse response,
+            MediaWorkspace workspace,
+            KeyframeSettings settings,
+            AnalysisContext context,
+            CancellationToken token)
+        {
+            FunctionsSpec functions = request.Functions;
+            NormalizedImage normalized;
+            using (StageTimer stage = context.BeginStage(AnalysisStageEnum.Normalize))
+            {
+                normalized = await _Services.Normalizer.NormalizeAsync(
+                    resolved.Path,
+                    workspace.PathFor("normalized.jpg"),
+                    settings.Media.ImageMaxEdge,
+                    settings.Media.JpegQuality,
+                    orientation,
+                    token).ConfigureAwait(false);
+            }
+
+            bool turned = orientation >= 5 && properties.Width.HasValue && properties.Height.HasValue;
+            MediaSubject subject = new MediaSubject
+            {
+                Noun = "the image",
+                Description = "One image is attached (" + (turned ? properties.Height : properties.Width ?? normalized.Width) + "x" + (turned ? properties.Width : properties.Height ?? normalized.Height) + " pixels).",
+                CallerContext = ContextFormatter.Render(request.Context),
+                RecognizedText = functions.Ocr.Context.Enable && response.Ocr != null ? PromptBuilder.Truncate(response.Ocr.Text, settings.Inference.MaxTranscriptCharacters) : null,
+                Images = new List<InferenceImage>
+                {
+                    new InferenceImage { Data = normalized.Data, MediaType = normalized.MediaType, Sha256 = normalized.Sha256 }
+                }
+            };
+
+            Task<SummaryOutcome>? summaryTask = null;
+            Task<ExtractionOutcome>? extractTask = null;
+
+            if (functions.Summarize.Enable)
+                summaryTask = RunSummaryAsync(client, model, subject, functions.Summarize, context, token);
+            if (functions.Extract.Enable)
+                extractTask = RunExtractAsync(client, model, subject, functions.Extract, context, token);
+
+            if (summaryTask != null)
+            {
+                SummaryOutcome summary = await summaryTask.ConfigureAwait(false);
+                if (summary.Success) response.Results[functions.Summarize.Key] = summary.Text;
+                else
+                {
+                    response.Results[functions.Summarize.Key] = null;
+                    context.AddError("Summarize: " + summary.Error);
+                }
+            }
+
+            if (extractTask != null)
+            {
+                ExtractionOutcome extraction = await extractTask.ConfigureAwait(false);
+                foreach (FieldResult field in extraction.Fields)
+                {
+                    response.Results[field.Key] = field.Value;
+                    response.Fields.Add(field);
+                    foreach (string warning in field.Warnings) context.AddWarning("Field '" + field.Key + "': " + warning);
+                }
+
+                foreach (string error in extraction.Errors) context.AddError("Extract: " + error);
+            }
+        }
 
         private async Task<SummaryOutcome> RunSummaryAsync(IInferenceClient client, string? model, MediaSubject subject, SummarizeSpec spec, AnalysisContext context, CancellationToken token)
         {

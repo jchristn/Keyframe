@@ -1,6 +1,6 @@
 // Route metadata drives navigation, page titles, and summaries. Labels are i18n keys.
 export const REPOSITORY_URL = 'https://github.com/jchristn/Keyframe';
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 export const NAV_GROUPS = [
   {

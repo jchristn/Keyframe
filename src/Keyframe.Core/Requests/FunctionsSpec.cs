@@ -37,10 +37,26 @@ namespace Keyframe.Core.Requests
             }
         }
 
+        /// <summary>
+        /// Text recognition (OCR) options for images and video. Never null. Off by default. Not available for audio.
+        /// </summary>
+        public OcrSpec Ocr
+        {
+            get
+            {
+                return _Ocr;
+            }
+            set
+            {
+                _Ocr = value ?? new OcrSpec();
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
+        private OcrSpec _Ocr = new OcrSpec();
         private SummarizeSpec _Summarize = new SummarizeSpec();
         private ExtractSpec _Extract = new ExtractSpec();
 

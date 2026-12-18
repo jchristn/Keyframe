@@ -755,7 +755,9 @@
       "audioInputHelp": "在对话中接受音频，因此可作为聆听端点并听取场景音频。",
       "transcription": "转录",
       "transcriptionHelp": "将语音转换为文本。",
-      "noAudioInputHelp": "此提供商无法接受音频输入，因此不能作为聆听端点。"
+      "noAudioInputHelp": "此提供商无法接受音频输入，因此不能作为聆听端点。",
+      "diarization": "标注说话人",
+      "diarizationHelp": "可以在转录文本中标注说话人。"
     }
   },
   "requestHistory": {
@@ -1084,7 +1086,9 @@
           "MaxOutputTokens": "最大输出 Token 数",
           "Active": "启用",
           "MaxInlineMediaBytes": "每次调用的最大内联媒体",
-          "MaxListenSeconds": "聆听预算（秒）"
+          "MaxListenSeconds": "聆听预算（秒）",
+          "MaxAudioSeconds": "每个说话人标注请求的最大音频时长（秒）",
+          "MaxUploadBytes": "每个说话人标注请求的最大上传量（字节）"
         },
         "DefaultListening": "默认聆听端点",
         "HealthProbeIntervalMs": "健康探测间隔 (ms)",
@@ -1115,7 +1119,12 @@
         "MeasureMinSilenceMs": "最短静音 (ms)",
         "ClippingTruePeakDbtp": "削波真峰值 (dBTP)",
         "ClippingMinPeaksPerMinute": "每分钟削波峰值数",
-        "MonoMaxSideDb": "单声道阈值 (dB)"
+        "MonoMaxSideDb": "单声道阈值 (dB)",
+        "TesseractPath": "tesseract 路径",
+        "OcrLanguage": "默认 OCR 语言",
+        "OcrTimeoutMs": "每张图像的 OCR 超时",
+        "MaxParallelOcr": "最大并行 OCR 进程数",
+        "OcrMaxEdge": "OCR 最大边长（像素）"
       },
       "Jobs": {
         "MaxConcurrentJobs": "最大并发任务数",
@@ -1171,6 +1180,10 @@
       "measure": {
         "title": "测量阈值",
         "help": "“测量”中静音、削波和单声道判断所依据的阈值。"
+      },
+      "ocr": {
+        "title": "文字识别 (OCR)",
+        "help": "使用 tesseract 读取图像和视频中的文字。"
       }
     }
   },
@@ -1204,7 +1217,9 @@
       "swagger": "Swagger UI",
       "whoami": "我是谁",
       "dashboard": "此仪表板"
-    }
+    },
+    "ocr": "文字识别 (OCR)",
+    "ocrMissingHelp": "请在服务器主机上安装 tesseract，或在设置中配置 Media.TesseractPath。只有 OCR 需要它。"
   },
   "notFound": {
     "title": "未找到页面",
@@ -1264,7 +1279,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "解析",
@@ -1281,7 +1297,11 @@
       "Measure": "测量",
       "SectionDetection": "分段检测",
       "ListenExtraction": "聆听音频",
-      "Sections": "分段"
+      "Sections": "分段",
+      "ImageMetadata": "图像元数据",
+      "Ocr": "文字识别",
+      "Subtitles": "字幕",
+      "FrameSelection": "帧选择"
     },
     "progressStage": {
       "Queued": "排队中",
@@ -1301,7 +1321,10 @@
       "SectionDetection": "正在检测分段",
       "Listen": "正在准备聆听音频",
       "ListenExtraction": "正在准备聆听音频",
-      "Sections": "正在分析分段"
+      "Sections": "正在分析分段",
+      "Ocr": "正在识别文字",
+      "Subtitles": "正在提取字幕",
+      "FrameSelection": "正在选择帧"
     },
     "purpose": {
       "Summarize": "摘要",
@@ -1786,5 +1809,64 @@
     "results": "分段结果",
     "fields": "分段字段",
     "transcript": "此分段期间的转录文本"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "文字识别",
+      "enable": "识别文字 (OCR)",
+      "help": "使用 Tesseract 而不是模型读取文字。每种语言都必须安装在服务器上。",
+      "languages": "语言",
+      "languagesHelp": "用逗号分隔的 Tesseract 代码，例如 eng, deu。留空则使用服务器默认值。",
+      "languagesInvalid": "最多使用 8 个代码，例如 eng 或 chi_sim。",
+      "interval": "采样间隔（毫秒）",
+      "maxFrames": "最大帧数",
+      "context": "将文字提供给模型",
+      "none": "未识别到文字。",
+      "tab": "文字"
+    },
+    "columns": {
+      "time": "时间",
+      "position": "位置",
+      "text": "文字",
+      "confidence": "置信度"
+    },
+    "subtitles": {
+      "enable": "提取内嵌字幕",
+      "tab": "字幕",
+      "none": "该视频没有字幕轨道。",
+      "imageBased": "图像字幕轨道：仅列出，不提取。",
+      "notExtracted": "无法提取此轨道。",
+      "default": "默认",
+      "forced": "强制",
+      "asTranscript": "有合适的字幕轨道时将其用作转录文本"
+    },
+    "speakers": {
+      "enable": "标注说话人",
+      "help": "需要支持说话人标注的转录端点，例如 Polyvox。",
+      "chunk": "音频分多个部分发送。说话人标签只能在同一部分内比较。"
+    },
+    "source": {
+      "SpeechToText": "来源：语音转文字",
+      "SubtitleTrack": "来源：内嵌字幕轨道"
+    },
+    "frames": {
+      "quality": "选择清晰且不同的帧",
+      "help": "评估额外的候选帧，跳过模糊、曝光不佳或重复的帧。耗时更长。"
+    },
+    "chapters": "章节",
+    "subtitleTracks": "字幕轨道",
+    "metadata": {
+      "heading": "图像元数据",
+      "captureTime": "拍摄时间",
+      "location": "位置",
+      "camera": "相机",
+      "lens": "镜头",
+      "orientation": "方向",
+      "title": "标题",
+      "caption": "说明",
+      "keywords": "关键词",
+      "creator": "作者",
+      "copyright": "版权"
+    }
   }
 }

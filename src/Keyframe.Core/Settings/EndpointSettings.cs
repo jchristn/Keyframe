@@ -149,10 +149,44 @@ namespace Keyframe.Core.Settings
         /// </summary>
         public bool Active { get; set; } = true;
 
+        /// <summary>
+        /// Transcription only: longest audio one request may carry when speaker labels are requested. Null uses the provider's
+        /// limit (7200 for Polyvox). Longer audio is sent in several requests. Minimum 1, maximum 86400.
+        /// </summary>
+        public int? MaxAudioSeconds
+        {
+            get
+            {
+                return _MaxAudioSeconds;
+            }
+            set
+            {
+                _MaxAudioSeconds = value.HasValue ? Math.Clamp(value.Value, 1, 86400) : null;
+            }
+        }
+
+        /// <summary>
+        /// Transcription only: largest upload one request may carry when speaker labels are requested. Null uses the provider's
+        /// limit (536870912 for Polyvox). Minimum 1048576, maximum 107374182400.
+        /// </summary>
+        public long? MaxUploadBytes
+        {
+            get
+            {
+                return _MaxUploadBytes;
+            }
+            set
+            {
+                _MaxUploadBytes = value.HasValue ? Math.Clamp(value.Value, 1048576L, 107374182400L) : null;
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
+        private int? _MaxAudioSeconds = null;
+        private long? _MaxUploadBytes = null;
         private string _Name = "mock";
         private int _MaxConcurrentRequests = 2;
         private int _TimeoutMs = 120000;

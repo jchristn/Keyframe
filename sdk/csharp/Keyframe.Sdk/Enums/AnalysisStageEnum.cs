@@ -78,6 +78,26 @@ namespace Keyframe.Sdk.Enums
         /// <summary>
         /// Combine scene results into whole-video results.
         /// </summary>
-        Reduce
+        Reduce,
+
+        /// <summary>
+        /// Read EXIF, IPTC, and XMP from an image.
+        /// </summary>
+        ImageMetadata,
+
+        /// <summary>
+        /// Recognize text.
+        /// </summary>
+        Ocr,
+
+        /// <summary>
+        /// Extract embedded subtitle tracks.
+        /// </summary>
+        Subtitles,
+
+        /// <summary>
+        /// Score candidate frames and choose the best.
+        /// </summary>
+        FrameSelection
     }
 }

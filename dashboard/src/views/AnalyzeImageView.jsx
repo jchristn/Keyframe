@@ -11,6 +11,7 @@ import StatusBadge from '../components/StatusBadge';
 import Icon from '../components/Icon';
 import { ErrorBanner, EmptyState, LoadingState } from '../components/States';
 import { AnalysisResultTabs, MediaInput, ModelPicker, Problems, SnippetPanel, SummarizeOptions, toSummarizeSpec } from '../components/AnalysisParts';
+import { DEFAULT_OCR, OcrOptions, toOcrSpec, validateOcr } from '../components/EvidenceParts';
 import useRemote from '../hooks/useRemote';
 import { KEY_PATTERN, createField, fromFieldSpec, toContextItems, toFieldSpec, validateContext, validateFields } from '../utils/fields';
 import { isHttpUrl, readFileAsBase64 } from '../utils/media';
@@ -75,6 +76,7 @@ function AnalyzeImageView() {
   const [extractEnable, setExtractEnable] = useState(true);
   const [mode, setMode] = useState('Combined');
   const [fields, setFields] = useState(() => defaultFields(t));
+  const [ocr, setOcr] = useState(DEFAULT_OCR);
   const [includeProperties, setIncludeProperties] = useState(true);
   const [showErrors, setShowErrors] = useState(false);
   const [running, setRunning] = useState(false);
@@ -84,7 +86,9 @@ function AnalyzeImageView() {
   const resultRef = useRef(null);
 
   const validation = validateAnalysisForm({ media, summarize, extractEnable, fields, context });
-  const noFunction = !summarize.Enable && !extractEnable;
+  const ocrError = validateOcr(ocr);
+  const noFunction = !summarize.Enable && !extractEnable && !ocr.Enable;
+  const hasErrors = validation.any || !!ocrError || noFunction;
 
   const requestBody = useMemo(() => {
     const body = {
@@ -95,16 +99,18 @@ function AnalyzeImageView() {
       },
       IncludeProperties: includeProperties
     };
+    const ocrSpec = toOcrSpec(ocr);
+    if (ocrSpec) body.Functions.Ocr = ocrSpec;
     const ctx = toContextItems(context);
     if (ctx.length) body.Context = ctx;
     const m = toModelSelection(model);
     if (m) body.Model = m;
     return body;
-  }, [media, summarize, extractEnable, mode, fields, includeProperties, context, model]);
+  }, [media, summarize, extractEnable, mode, fields, ocr, includeProperties, context, model]);
 
   const run = async () => {
     setShowErrors(true);
-    if (validation.any || noFunction) return;
+    if (hasErrors) return;
     setRunning(true);
     setError(null);
     // Results sit below the form on this one-column page; bring them into view.
@@ -134,6 +140,7 @@ function AnalyzeImageView() {
     extractEnable,
     mode,
     fields: fields.map(toFieldSpec),
+    ocr,
     includeProperties
   });
   const loadPreset = (c) => {
@@ -143,6 +150,7 @@ function AnalyzeImageView() {
     setExtractEnable(c.extractEnable !== false);
     setMode(c.mode || 'Combined');
     setFields((c.fields || []).map(fromFieldSpec));
+    setOcr({ ...DEFAULT_OCR, ...(c.ocr || {}) });
     setIncludeProperties(c.includeProperties !== false);
     setShowErrors(false);
   };
@@ -205,8 +213,9 @@ function AnalyzeImageView() {
               <span>{t('analyze.includeProperties')}</span>
             </label>
           </section>
+          <OcrOptions value={ocr} onChange={setOcr} disabled={running} error={showErrors ? ocrError : null} />
           <div className="form-actions sticky-actions">
-            {showErrors && (validation.any || noFunction) ? (
+            {showErrors && hasErrors ? (
               <span className="field-error" role="alert">
                 {noFunction ? t('analyze.errors.noFunction') : t('analyze.errors.fixFields')}
               </span>

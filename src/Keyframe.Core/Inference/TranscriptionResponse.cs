@@ -62,5 +62,10 @@ namespace Keyframe.Core.Inference
         /// Time spent waiting on the endpoint's concurrency gate in milliseconds. Set by the gated wrapper.
         /// </summary>
         public double QueueMs { get; set; } = 0;
+
+        /// <summary>
+        /// Non-fatal problems, for example request options the provider does not support. Never null.
+        /// </summary>
+        public List<string> Warnings { get; set; } = new List<string>();
     }
 }

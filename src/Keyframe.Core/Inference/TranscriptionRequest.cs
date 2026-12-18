@@ -55,6 +55,11 @@ namespace Keyframe.Core.Inference
         /// </summary>
         public string? Prompt { get; set; } = null;
 
+        /// <summary>
+        /// Whether to label speakers. Ignored by providers that cannot. Default false.
+        /// </summary>
+        public bool Diarize { get; set; } = false;
+
         #endregion
 
         #region Private-Members

@@ -766,7 +766,9 @@
       "audioInputHelp": "चैट में ऑडियो स्वीकार करता है, इसलिए यह लिसनिंग एंडपॉइंट बन सकता है और दृश्य ऑडियो सुन सकता है।",
       "transcription": "ट्रांसक्रिप्शन",
       "transcriptionHelp": "वाणी को टेक्स्ट में बदलता है।",
-      "noAudioInputHelp": "यह प्रदाता ऑडियो इनपुट नहीं ले सकता, इसलिए यह लिसनिंग एंडपॉइंट नहीं बन सकता।"
+      "noAudioInputHelp": "यह प्रदाता ऑडियो इनपुट नहीं ले सकता, इसलिए यह लिसनिंग एंडपॉइंट नहीं बन सकता।",
+      "diarization": "वक्ताओं को लेबल करें",
+      "diarizationHelp": "ट्रांसक्रिप्ट में वक्ताओं को लेबल कर सकता है।"
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "अधिकतम आउटपुट टोकन",
           "Active": "सक्रिय",
           "MaxInlineMediaBytes": "प्रति कॉल अधिकतम इनलाइन मीडिया",
-          "MaxListenSeconds": "लिसनिंग बजट (सेकंड)"
+          "MaxListenSeconds": "लिसनिंग बजट (सेकंड)",
+          "MaxAudioSeconds": "वक्ता लेबल वाले प्रति अनुरोध अधिकतम ऑडियो (सेकंड)",
+          "MaxUploadBytes": "वक्ता लेबल वाले प्रति अनुरोध अधिकतम अपलोड (बाइट)"
         },
         "DefaultListening": "डिफ़ॉल्ट लिसनिंग एंडपॉइंट",
         "HealthProbeIntervalMs": "स्वास्थ्य जाँच अंतराल (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "न्यूनतम मौन (ms)",
         "ClippingTruePeakDbtp": "क्लिपिंग ट्रू पीक (dBTP)",
         "ClippingMinPeaksPerMinute": "प्रति मिनट क्लिपिंग पीक",
-        "MonoMaxSideDb": "मोनो सीमा मान (dB)"
+        "MonoMaxSideDb": "मोनो सीमा मान (dB)",
+        "TesseractPath": "tesseract पथ",
+        "OcrLanguage": "डिफ़ॉल्ट OCR भाषा",
+        "OcrTimeoutMs": "प्रति इमेज OCR टाइमआउट",
+        "MaxParallelOcr": "अधिकतम समानांतर OCR प्रक्रियाएँ",
+        "OcrMaxEdge": "OCR अधिकतम किनारा (पिक्सेल)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "अधिकतम समवर्ती जॉब",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "माप सीमा मान",
         "help": "माप में मौन, क्लिपिंग और मोनो आँकड़ों के पीछे के सीमा मान।"
+      },
+      "ocr": {
+        "title": "टेक्स्ट पहचान (OCR)",
+        "help": "tesseract से इमेज और वीडियो का टेक्स्ट पढ़ना।"
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "मैं कौन हूँ",
       "dashboard": "यह डैशबोर्ड"
-    }
+    },
+    "ocr": "टेक्स्ट पहचान (OCR)",
+    "ocrMissingHelp": "सर्वर होस्ट पर tesseract इंस्टॉल करें, या सेटिंग्स में Media.TesseractPath सेट करें। केवल OCR को इसकी ज़रूरत है।"
   },
   "notFound": {
     "title": "पेज नहीं मिला",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "रिज़ॉल्व",
@@ -1297,7 +1313,11 @@
       "Measure": "माप",
       "SectionDetection": "अनुभाग पहचान",
       "ListenExtraction": "लिसनिंग ऑडियो",
-      "Sections": "अनुभाग"
+      "Sections": "अनुभाग",
+      "ImageMetadata": "इमेज मेटाडेटा",
+      "Ocr": "टेक्स्ट पहचान",
+      "Subtitles": "सबटाइटल",
+      "FrameSelection": "फ़्रेम चयन"
     },
     "progressStage": {
       "Queued": "कतार में",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "अनुभाग पहचाने जा रहे हैं",
       "Listen": "लिसनिंग ऑडियो तैयार हो रहा है",
       "ListenExtraction": "लिसनिंग ऑडियो तैयार हो रहा है",
-      "Sections": "अनुभागों का विश्लेषण हो रहा है"
+      "Sections": "अनुभागों का विश्लेषण हो रहा है",
+      "Ocr": "टेक्स्ट पहचाना जा रहा है",
+      "Subtitles": "सबटाइटल निकाले जा रहे हैं",
+      "FrameSelection": "फ़्रेम चुने जा रहे हैं"
     },
     "purpose": {
       "Summarize": "सारांश",
@@ -1807,5 +1830,64 @@
     "results": "अनुभाग परिणाम",
     "fields": "अनुभाग फ़ील्ड",
     "transcript": "इस अनुभाग के दौरान का ट्रांसक्रिप्ट"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "टेक्स्ट पहचान",
+      "enable": "टेक्स्ट पहचानें (OCR)",
+      "help": "टेक्स्ट Tesseract से पढ़ा जाता है, मॉडल से नहीं। हर भाषा सर्वर पर इंस्टॉल होनी चाहिए।",
+      "languages": "भाषाएँ",
+      "languagesHelp": "कॉमा से अलग किए गए Tesseract कोड, जैसे eng, deu। सर्वर डिफ़ॉल्ट के लिए खाली छोड़ें।",
+      "languagesInvalid": "अधिकतम 8 कोड उपयोग करें, जैसे eng या chi_sim।",
+      "interval": "सैंपल अंतराल (ms)",
+      "maxFrames": "अधिकतम फ़्रेम",
+      "context": "टेक्स्ट मॉडलों को दें",
+      "none": "कोई टेक्स्ट नहीं पहचाना गया।",
+      "tab": "टेक्स्ट"
+    },
+    "columns": {
+      "time": "समय",
+      "position": "स्थिति",
+      "text": "टेक्स्ट",
+      "confidence": "विश्वास स्तर"
+    },
+    "subtitles": {
+      "enable": "एम्बेड किए गए सबटाइटल निकालें",
+      "tab": "सबटाइटल",
+      "none": "वीडियो में कोई सबटाइटल ट्रैक नहीं है।",
+      "imageBased": "इमेज-आधारित ट्रैक: सूचीबद्ध, पर निकाला नहीं गया।",
+      "notExtracted": "यह ट्रैक निकाला नहीं जा सका।",
+      "default": "डिफ़ॉल्ट",
+      "forced": "फ़ोर्स्ड",
+      "asTranscript": "उपयुक्त सबटाइटल ट्रैक होने पर उसे ट्रांसक्रिप्ट के रूप में उपयोग करें"
+    },
+    "speakers": {
+      "enable": "वक्ताओं को लेबल करें",
+      "help": "ऐसा ट्रांसक्रिप्शन एंडपॉइंट चाहिए जो वक्ता लेबल का समर्थन करे, जैसे Polyvox।",
+      "chunk": "ऑडियो भागों में भेजा गया। वक्ता लेबल की तुलना केवल एक ही भाग के भीतर की जा सकती है।"
+    },
+    "source": {
+      "SpeechToText": "स्रोत: स्पीच-टू-टेक्स्ट",
+      "SubtitleTrack": "स्रोत: एम्बेड किया गया सबटाइटल ट्रैक"
+    },
+    "frames": {
+      "quality": "स्पष्ट और अलग-अलग फ़्रेम चुनें",
+      "help": "अतिरिक्त फ़्रेम जाँचकर धुंधले, खराब एक्सपोज़र वाले या दोहराए गए फ़्रेम छोड़ता है। अधिक समय लगता है।"
+    },
+    "chapters": "अध्याय",
+    "subtitleTracks": "सबटाइटल ट्रैक",
+    "metadata": {
+      "heading": "इमेज मेटाडेटा",
+      "captureTime": "कैप्चर समय",
+      "location": "स्थान",
+      "camera": "कैमरा",
+      "lens": "लेंस",
+      "orientation": "ओरिएंटेशन",
+      "title": "शीर्षक",
+      "caption": "कैप्शन",
+      "keywords": "कीवर्ड",
+      "creator": "रचनाकार",
+      "copyright": "कॉपीराइट"
+    }
   }
 }

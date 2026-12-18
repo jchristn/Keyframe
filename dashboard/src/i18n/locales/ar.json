@@ -810,7 +810,9 @@
       "audioInputHelp": "تقبل الصوت في المحادثة، لذا يمكن أن تكون نقطة نهاية استماع وتسمع صوت المشاهد.",
       "transcription": "التفريغ النصي",
       "transcriptionHelp": "تحوّل الكلام إلى نص.",
-      "noAudioInputHelp": "لا يقبل هذا المزوّد إدخال الصوت، لذا لا يمكن أن يكون نقطة نهاية استماع."
+      "noAudioInputHelp": "لا يقبل هذا المزوّد إدخال الصوت، لذا لا يمكن أن يكون نقطة نهاية استماع.",
+      "diarization": "تمييز المتحدثين",
+      "diarizationHelp": "يمكنه تمييز المتحدثين في النصوص المفرغة."
     }
   },
   "requestHistory": {
@@ -1164,7 +1166,9 @@
           "MaxOutputTokens": "أقصى عدد من رموز المخرجات",
           "Active": "نشط",
           "MaxInlineMediaBytes": "أقصى حجم للوسائط المضمنة لكل استدعاء",
-          "MaxListenSeconds": "ميزانية الاستماع (ثوانٍ)"
+          "MaxListenSeconds": "ميزانية الاستماع (ثوانٍ)",
+          "MaxAudioSeconds": "أقصى مدة صوت لكل طلب مع تمييز المتحدثين (ثوانٍ)",
+          "MaxUploadBytes": "أقصى حجم رفع لكل طلب مع تمييز المتحدثين (بايت)"
         },
         "DefaultListening": "نقطة نهاية الاستماع الافتراضية",
         "HealthProbeIntervalMs": "فاصل فحص السلامة (مللي ثانية)",
@@ -1195,7 +1199,12 @@
         "MeasureMinSilenceMs": "أدنى مدة للصمت (مللي ثانية)",
         "ClippingTruePeakDbtp": "الذروة الحقيقية للقص (dBTP)",
         "ClippingMinPeaksPerMinute": "ذروات القص في الدقيقة",
-        "MonoMaxSideDb": "عتبة الصوت الأحادي (ديسيبل)"
+        "MonoMaxSideDb": "عتبة الصوت الأحادي (ديسيبل)",
+        "TesseractPath": "مسار tesseract",
+        "OcrLanguage": "لغة OCR الافتراضية",
+        "OcrTimeoutMs": "مهلة OCR لكل صورة",
+        "MaxParallelOcr": "الحد الأقصى لعمليات OCR المتوازية",
+        "OcrMaxEdge": "أقصى طول ضلع لـ OCR (بكسل)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "أقصى عدد من المهام المتزامنة",
@@ -1251,6 +1260,10 @@
       "measure": {
         "title": "عتبات القياس",
         "help": "العتبات التي تستند إليها أرقام الصمت والقص والصوت الأحادي في القياسات."
+      },
+      "ocr": {
+        "title": "التعرف على النص (OCR)",
+        "help": "قراءة النص من الصور والفيديو باستخدام tesseract."
       }
     }
   },
@@ -1284,7 +1297,9 @@
       "swagger": "Swagger UI",
       "whoami": "من أنا",
       "dashboard": "لوحة التحكم هذه"
-    }
+    },
+    "ocr": "التعرف على النص (OCR)",
+    "ocrMissingHelp": "ثبّت tesseract على الخادم أو اضبط Media.TesseractPath في الإعدادات. لا يحتاجه إلا OCR."
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -1344,7 +1359,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "التحديد",
@@ -1361,7 +1377,11 @@
       "Measure": "القياس",
       "SectionDetection": "اكتشاف الأقسام",
       "ListenExtraction": "صوت الاستماع",
-      "Sections": "الأقسام"
+      "Sections": "الأقسام",
+      "ImageMetadata": "بيانات الصورة الوصفية",
+      "Ocr": "التعرف على النص",
+      "Subtitles": "الترجمة",
+      "FrameSelection": "اختيار الإطارات"
     },
     "progressStage": {
       "Queued": "في الانتظار",
@@ -1381,7 +1401,10 @@
       "SectionDetection": "جارٍ اكتشاف الأقسام",
       "Listen": "جارٍ تجهيز صوت الاستماع",
       "ListenExtraction": "جارٍ تجهيز صوت الاستماع",
-      "Sections": "جارٍ تحليل الأقسام"
+      "Sections": "جارٍ تحليل الأقسام",
+      "Ocr": "جارٍ التعرف على النص",
+      "Subtitles": "جارٍ استخراج الترجمة",
+      "FrameSelection": "جارٍ اختيار الإطارات"
     },
     "purpose": {
       "Summarize": "التلخيص",
@@ -1891,5 +1914,64 @@
     "results": "نتائج القسم",
     "fields": "حقول القسم",
     "transcript": "النص المفرغ خلال هذا القسم"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "التعرف على النص",
+      "enable": "التعرف على النص (OCR)",
+      "help": "يقرأ النص باستخدام Tesseract وليس بنموذج. يجب تثبيت كل لغة على الخادم.",
+      "languages": "اللغات",
+      "languagesHelp": "رموز Tesseract مفصولة بفواصل، مثل eng, deu. اتركه فارغًا لاستخدام إعداد الخادم.",
+      "languagesInvalid": "استخدم 8 رموز كحد أقصى، مثل eng أو chi_sim.",
+      "interval": "الفاصل الزمني للعينات (مللي ثانية)",
+      "maxFrames": "الحد الأقصى للإطارات",
+      "context": "تزويد النماذج بالنص",
+      "none": "لم يتم التعرف على أي نص.",
+      "tab": "النص"
+    },
+    "columns": {
+      "time": "الوقت",
+      "position": "الموضع",
+      "text": "النص",
+      "confidence": "الثقة"
+    },
+    "subtitles": {
+      "enable": "استخراج الترجمة المضمنة",
+      "tab": "الترجمة",
+      "none": "لا يحتوي الفيديو على مسارات ترجمة.",
+      "imageBased": "مسار قائم على الصور: مدرج دون استخراج.",
+      "notExtracted": "تعذر استخراج هذا المسار.",
+      "default": "افتراضي",
+      "forced": "إجباري",
+      "asTranscript": "استخدام مسار ترجمة كنص مفرغ عند توفر مسار مناسب"
+    },
+    "speakers": {
+      "enable": "تمييز المتحدثين",
+      "help": "يتطلب نقطة نهاية للتفريغ تدعم تمييز المتحدثين، مثل Polyvox.",
+      "chunk": "أُرسل الصوت على أجزاء. لا يمكن مقارنة تسميات المتحدثين إلا داخل الجزء نفسه."
+    },
+    "source": {
+      "SpeechToText": "المصدر: تحويل الكلام إلى نص",
+      "SubtitleTrack": "المصدر: مسار ترجمة مضمن"
+    },
+    "frames": {
+      "quality": "اختيار إطارات واضحة ومتمايزة",
+      "help": "يقيّم إطارات مرشحة إضافية ويتجاوز الضبابية أو سيئة الإضاءة أو المكررة. يستغرق وقتًا أطول."
+    },
+    "chapters": "الفصول",
+    "subtitleTracks": "مسارات الترجمة",
+    "metadata": {
+      "heading": "بيانات الصورة الوصفية",
+      "captureTime": "وقت الالتقاط",
+      "location": "الموقع",
+      "camera": "الكاميرا",
+      "lens": "العدسة",
+      "orientation": "الاتجاه",
+      "title": "العنوان",
+      "caption": "الوصف",
+      "keywords": "الكلمات المفتاحية",
+      "creator": "المنشئ",
+      "copyright": "حقوق النشر"
+    }
   }
 }

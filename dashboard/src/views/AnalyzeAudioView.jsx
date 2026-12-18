@@ -23,6 +23,7 @@ import {
   toSummarizeSpec
 } from '../components/AnalysisParts';
 import AnalysisJobPanel, { useAnalysisJob } from '../components/AnalysisJobPanel';
+import { TranscriptSourceOptions, applyTranscriptSource } from '../components/EvidenceParts';
 import useRemote from '../hooks/useRemote';
 import { KEY_PATTERN, createField, fromFieldSpec, toContextItems, toFieldSpec, validateFields } from '../utils/fields';
 import { STORAGE_KEYS } from '../utils/storage';
@@ -101,6 +102,7 @@ export function buildAudioRequest({
     };
   }
   if (transcribeOn && transcribe.Language.trim()) body.Functions.Transcribe.Language = transcribe.Language.trim();
+  if (transcribeOn) applyTranscriptSource(body.Functions.Transcribe, transcribe);
   if (transcribeOn && transcribe.Prompt.trim()) body.Functions.Transcribe.Prompt = transcribe.Prompt.trim();
   const ctx = toContextItems(context);
   if (ctx.length) body.Context = ctx;
@@ -387,6 +389,7 @@ function AnalyzeAudioView() {
             ) : (
               <p className="help-text text-warning">{t('analyzeAudio.transcribeRequired')}</p>
             )}
+            {transcribe.Enable ? <TranscriptSourceOptions value={transcribe} onChange={setTranscribe} disabled={disabled} /> : null}
           </section>
           <section className="panel">
             <h2 className="panel-title">{t('analyzeAudio.sections.measure')}</h2>

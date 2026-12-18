@@ -98,7 +98,7 @@ namespace Keyframe.McpServer.Tools
                 (args, token) => Run("keyframe_health", async () => (object)await _Resolve().Health.GetAsync(token).ConfigureAwait(false)));
 
             register("keyframe_probe",
-                "Deterministic media properties from ffprobe (kind, dimensions, duration, frame rate, codecs, audio, tags). No model calls. Supply Url (preferred) or base64 Data.",
+                "Deterministic media properties (kind, dimensions, duration, frame rate, codecs, audio, tags, chapters, subtitle tracks, and for images EXIF, IPTC, and XMP metadata). No model calls. Supply Url (preferred) or base64 Data.",
                 new
                 {
                     type = "object",
@@ -118,7 +118,8 @@ namespace Keyframe.McpServer.Tools
             register("keyframe_image_analyze",
                 "Summarize an image and extract typed fields. Fields have a Key, a Type (Boolean, String, Integer, Number, Enum, StringList, Object), and a Prompt; "
                 + "Enum fields need Options. Results come back keyed by the summary key and field keys, with per-field validity, media properties, and telemetry (timings, model calls, tokens). "
-                + "Context items (strings or {Label, Text}) are applied to every question. With neither Summarize nor Fields, a default summary is produced.",
+                + "Context items (strings or {Label, Text}) are applied to every question. With neither Summarize, Fields, nor Ocr, a default summary is produced. "
+                + "Ocr reads text with a real OCR engine, not a model, and returns lines with confidence and bounding boxes.",
                 new
                 {
                     type = "object",
@@ -129,6 +130,7 @@ namespace Keyframe.McpServer.Tools
                         Summarize = SummarizeSchema(),
                         Fields = FieldsSchema(),
                         Mode = new { type = "string", @enum = new[] { "Combined", "PerField" }, description = "Combined (one call, default) or PerField (one call per field)." },
+                        Ocr = OcrSchema(false),
                         Model = ModelSchema()
                     },
                     required = new[] { "Image" }
@@ -143,12 +145,13 @@ namespace Keyframe.McpServer.Tools
                         Model = input.Model
                     };
 
-                    ApplyFunctions(request.Functions.Summarize, request.Functions.Extract, input.Summarize, input.Fields, input.Mode, true);
+                    if (input.Ocr != null) request.Functions.Ocr = input.Ocr;
+                    ApplyFunctions(request.Functions.Summarize, request.Functions.Extract, input.Summarize, input.Fields, input.Mode, !request.Functions.Ocr.Enable);
                     return await _Resolve().Image.AnalyzeAsync(request, token).ConfigureAwait(false);
                 }));
 
             register("keyframe_video_analyze",
-                "Analyze a video: scene breakdown with per-scene summaries and fields, a transcript, and whole-video summary and fields. Starts a background job and returns it "
+                "Analyze a video: scene breakdown with per-scene summaries and fields, a transcript (optionally with speaker labels, or from embedded subtitles), on-screen text (Ocr), and whole-video summary and fields. Starts a background job and returns it "
                 + "(poll keyframe_job_get, then keyframe_job_result). Set Wait to true for short videos to get the result directly. Context and Fields work as in keyframe_image_analyze.",
                 new
                 {
@@ -189,7 +192,21 @@ namespace Keyframe.McpServer.Tools
                             properties = new
                             {
                                 Enable = new { type = "boolean" },
-                                Language = new { type = "string", description = "ISO 639-1 code; omit to detect." }
+                                Language = new { type = "string", description = "ISO 639-1 code; omit to detect." },
+                                Subtitles = ToggleSchema("Use a suitable embedded subtitle track instead of speech-to-text. The result's Transcript.Source says which was used."),
+                                Diarize = ToggleSchema("Label speakers, when the transcription endpoint supports it.")
+                            }
+                        },
+                        Ocr = OcrSchema(true),
+                        Subtitles = ToggleSchema("Extract every embedded text subtitle track as timed segments. Image-based tracks are only listed."),
+                        FrameSelection = new
+                        {
+                            type = "object",
+                            description = "How frames are chosen for the models.",
+                            properties = new
+                            {
+                                Mode = new { type = "string", @enum = new[] { "Even", "Quality" }, description = "Even (default), or Quality to keep sharp, well-exposed, distinct frames." },
+                                CandidatesPerFrame = new { type = "integer", description = "Quality only: candidates scored per frame, 2 to 20, default 5." }
                             }
                         },
                         Model = ModelSchema(),
@@ -214,7 +231,10 @@ namespace Keyframe.McpServer.Tools
                     if (input.WaitTimeoutMs != null) request.WaitTimeoutMs = input.WaitTimeoutMs.Value;
                     if (input.Scenes != null) request.Functions.Scenes = input.Scenes;
                     if (input.Transcribe != null) request.Functions.Transcribe = input.Transcribe;
-                    bool otherWork = request.Functions.Scenes.Enable || request.Functions.Transcribe.Enable;
+                    if (input.Ocr != null) request.Functions.Ocr = input.Ocr;
+                    if (input.Subtitles != null) request.Functions.Subtitles = input.Subtitles;
+                    if (input.FrameSelection != null) request.FrameSelection = input.FrameSelection;
+                    bool otherWork = request.Functions.Scenes.Enable || request.Functions.Transcribe.Enable || request.Functions.Ocr.Enable || request.Functions.Subtitles.Enable;
                     ApplyFunctions(request.Functions.Summarize, request.Functions.Extract, input.Summarize, input.Fields, input.Mode, !otherWork);
 
                     VideoSubmitResult submitted = await _Resolve().Video.AnalyzeAsync(request, token).ConfigureAwait(false);
@@ -290,7 +310,9 @@ namespace Keyframe.McpServer.Tools
                             {
                                 Enable = new { type = "boolean" },
                                 Language = new { type = "string", description = "ISO 639-1 code; omit to detect." },
-                                Prompt = new { type = "string", description = "Optional vocabulary or spelling hints for the transcription model." }
+                                Prompt = new { type = "string", description = "Optional vocabulary or spelling hints for the transcription model." },
+                                Subtitles = ToggleSchema("Use a suitable embedded subtitle track instead of speech-to-text. The result's Transcript.Source says which was used."),
+                                Diarize = ToggleSchema("Label speakers, when the transcription endpoint supports it.")
                             }
                         },
                         TranscriptionModel = ModelSchema(),
@@ -579,6 +601,36 @@ namespace Keyframe.McpServer.Tools
                 extract.Fields = fields!;
                 if (mode != null) extract.Mode = mode.Value;
             }
+        }
+
+        private static object ToggleSchema(string description)
+        {
+            return new
+            {
+                type = "object",
+                description = description,
+                properties = new { Enable = new { type = "boolean", description = "Default false." } }
+            };
+        }
+
+        private static object OcrSchema(bool video)
+        {
+            return new
+            {
+                type = "object",
+                description = video
+                    ? "Read on-screen text with Tesseract: timestamped entries with StartMs and EndMs, merged while the text stays the same. SampleIntervalMs (default 1000) and MaxFrames (default 300) bound the work."
+                    : "Read text with Tesseract: lines with confidence and bounding boxes.",
+                properties = new
+                {
+                    Enable = new { type = "boolean", description = "Default false." },
+                    Languages = new { type = "array", items = new { type = "string" }, description = "Tesseract codes such as eng or deu; each must be installed on the server." },
+                    MinConfidence = new { type = "number", description = "0 to 100, default 50." },
+                    SampleIntervalMs = new { type = "integer", description = "Video only, 100 to 600000, default 1000." },
+                    MaxFrames = new { type = "integer", description = "Video only, 1 to 5000, default 300." },
+                    Context = ToggleSchema("Also give the text to the models as evidence for Summarize and Fields.")
+                }
+            };
         }
 
         private static object MediaSchema(string description)

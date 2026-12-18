@@ -144,7 +144,12 @@
     "MeasureMinSilenceMs": 500,
     "ClippingTruePeakDbtp": -0.1,
     "ClippingMinPeaksPerMinute": 10.0,
-    "MonoMaxSideDb": -40.0
+    "MonoMaxSideDb": -40.0,
+    "TesseractPath": "tesseract",
+    "OcrLanguage": "eng",
+    "OcrTimeoutMs": 60000,
+    "MaxParallelOcr": 4,
+    "OcrMaxEdge": 4096
   },
   "Jobs": {
     "MaxConcurrentJobs": 2,

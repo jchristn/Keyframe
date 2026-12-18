@@ -10,6 +10,7 @@ import Icon from '../components/Icon';
 import { EmptyState, ErrorBanner } from '../components/States';
 import { AudioQualityOptions, EMPTY_RENDITION, MediaInput, ModelPicker, SnippetPanel, SummarizeOptions, clampNumber, toRenditionSpec, toSummarizeSpec } from '../components/AnalysisParts';
 import AnalysisJobPanel, { useAnalysisJob } from '../components/AnalysisJobPanel';
+import { DEFAULT_OCR, OcrOptions, ToggleOption, TranscriptSourceOptions, applyTranscriptSource, toOcrSpec, validateOcr } from '../components/EvidenceParts';
 import useRemote from '../hooks/useRemote';
 import { createField, fromFieldSpec, toContextItems, toFieldSpec, validateFields } from '../utils/fields';
 import { STORAGE_KEYS } from '../utils/storage';
@@ -18,7 +19,7 @@ import { DEFAULT_SUMMARIZE, buildMediaSource, toModelSelection, validateAnalysis
 const LANGUAGE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 
 const DEFAULT_SCENES = { Enable: true, Threshold: '0.30', MinSceneMs: '2000', MaxSceneMs: '60000', MaxScenes: '200', FramesPerScene: '3' };
-const DEFAULT_TRANSCRIBE = { Enable: true, Endpoint: '', Model: '', Language: '', Prompt: '' };
+const DEFAULT_TRANSCRIBE = { Enable: true, Endpoint: '', Model: '', Language: '', Prompt: '', UseSubtitles: false, Diarize: false };
 
 function NumberInput({ label, value, onChange, min, max, step = 1, help = null, disabled, error = null }) {
   const id = useId();
@@ -59,6 +60,9 @@ function AnalyzeVideoView() {
   const [sceneAudio, setSceneAudio] = useState(true);
   const [sceneRendition, setSceneRendition] = useState(EMPTY_RENDITION);
   const [transcribe, setTranscribe] = useState(DEFAULT_TRANSCRIBE);
+  const [ocr, setOcr] = useState(DEFAULT_OCR);
+  const [subtitles, setSubtitles] = useState(false);
+  const [qualityFrames, setQualityFrames] = useState(false);
   const [sampleFrames, setSampleFrames] = useState('8');
   const [includeKeyframeData, setIncludeKeyframeData] = useState(true);
   const [includeProperties, setIncludeProperties] = useState(true);
@@ -78,8 +82,9 @@ function AnalyzeVideoView() {
     scenes.Enable && clampNumber(scenes.MinSceneMs, 0, 600000, 2000) >= clampNumber(scenes.MaxSceneMs, 1000, 3600000, 60000) ? 'analyzeVideo.errors.sceneRange' : null;
   const languageError = transcribe.Enable && transcribe.Language && !LANGUAGE_PATTERN.test(transcribe.Language) ? 'analyzeVideo.errors.language' : null;
   const sceneNoFields = scenes.Enable && sceneExtractEnable && !sceneFields.length ? 'analyze.errors.noFields' : null;
-  const noFunction = !summarize.Enable && !extractEnable && !scenes.Enable && !transcribe.Enable;
-  const hasErrors = base.any || sceneFieldErrors.count > 0 || !!sceneRangeError || !!languageError || !!sceneNoFields || noFunction;
+  const noFunction = !summarize.Enable && !extractEnable && !scenes.Enable && !transcribe.Enable && !ocr.Enable && !subtitles;
+  const ocrError = validateOcr(ocr);
+  const hasErrors = base.any || sceneFieldErrors.count > 0 || !!sceneRangeError || !!languageError || !!sceneNoFields || !!ocrError || noFunction;
 
   const requestBody = useMemo(() => {
     const body = {
@@ -111,7 +116,12 @@ function AnalyzeVideoView() {
       if (transcribe.Model.trim()) body.Functions.Transcribe.Model = transcribe.Model.trim();
       if (transcribe.Language.trim()) body.Functions.Transcribe.Language = transcribe.Language.trim();
       if (transcribe.Prompt.trim()) body.Functions.Transcribe.Prompt = transcribe.Prompt.trim();
+      applyTranscriptSource(body.Functions.Transcribe, transcribe);
     }
+    const ocrSpec = toOcrSpec(ocr, true);
+    if (ocrSpec) body.Functions.Ocr = ocrSpec;
+    if (subtitles) body.Functions.Subtitles = { Enable: true };
+    if (qualityFrames) body.FrameSelection = { Mode: 'Quality' };
     const sceneRenditionSpec = scenes.Enable && sceneAudio ? toRenditionSpec(sceneRendition) : null;
     if (sceneRenditionSpec) body.Functions.Scenes.Audio.Rendition = sceneRenditionSpec;
     const ctx = toContextItems(context);
@@ -121,7 +131,7 @@ function AnalyzeVideoView() {
     const tm = toModelSelection(textModel);
     if (tm) body.TextModel = tm;
     return body;
-  }, [media, sampleFrames, includeKeyframeData, includeProperties, summarize, extractEnable, fields, scenes, sceneSummarize, sceneExtractEnable, sceneFields, sceneAudio, sceneRendition, transcribe, context, model, textModel]);
+  }, [media, sampleFrames, includeKeyframeData, includeProperties, summarize, extractEnable, fields, scenes, sceneSummarize, sceneExtractEnable, sceneFields, sceneAudio, sceneRendition, transcribe, ocr, subtitles, qualityFrames, context, model, textModel]);
 
   const submit = async () => {
     setShowErrors(true);
@@ -155,6 +165,9 @@ function AnalyzeVideoView() {
     sceneAudio,
     sceneRendition,
     transcribe,
+    ocr,
+    subtitles,
+    qualityFrames,
     sampleFrames,
     includeKeyframeData,
     includeProperties
@@ -173,6 +186,9 @@ function AnalyzeVideoView() {
     setSceneAudio(c.sceneAudio !== false);
     setSceneRendition({ ...EMPTY_RENDITION, ...(c.sceneRendition || {}) });
     setTranscribe({ ...DEFAULT_TRANSCRIBE, ...(c.transcribe || {}) });
+    setOcr({ ...DEFAULT_OCR, ...(c.ocr || {}) });
+    setSubtitles(!!c.subtitles);
+    setQualityFrames(!!c.qualityFrames);
     setSampleFrames(c.sampleFrames || '8');
     setIncludeKeyframeData(c.includeKeyframeData !== false);
     setIncludeProperties(c.includeProperties !== false);
@@ -231,6 +247,7 @@ function AnalyzeVideoView() {
           {!scenes.Enable ? (
             <NumberInput label={t('analyzeVideo.sampleFrames')} value={sampleFrames} onChange={setSampleFrames} min={1} max={64} help={t('analyzeVideo.sampleFramesHelp')} disabled={disabled} />
           ) : null}
+          <ToggleOption label={t('evidence.frames.quality')} checked={qualityFrames} onChange={setQualityFrames} disabled={disabled} help={t('evidence.frames.help')} />
         </section>
 
         <section className="panel">
@@ -325,11 +342,15 @@ function AnalyzeVideoView() {
               </div>
             </div>
           ) : null}
+          {transcribe.Enable ? <TranscriptSourceOptions value={transcribe} onChange={setTranscribe} disabled={disabled} /> : null}
+          <ToggleOption label={t('evidence.subtitles.enable')} checked={subtitles} onChange={setSubtitles} disabled={disabled} />
           <label className="checkbox-row">
             <input type="checkbox" checked={includeProperties} onChange={(e) => setIncludeProperties(e.target.checked)} disabled={disabled} />
             <span>{t('analyze.includeProperties')}</span>
           </label>
         </section>
+
+        <OcrOptions video value={ocr} onChange={setOcr} disabled={disabled} error={showErrors ? ocrError : null} />
 
         <div className="form-actions sticky-actions">
           {showErrors && hasErrors ? (

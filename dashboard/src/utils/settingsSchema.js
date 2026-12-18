@@ -4,7 +4,7 @@
 
 // Mock is a test double: listed last, never a default, and nothing in the dashboard assumes an
 // endpoint with that name exists.
-export const PROVIDERS = ['Ollama', 'OllamaCloud', 'OpenAi', 'OpenAiCompatible', 'AzureOpenAi', 'Anthropic', 'Gemini', 'VertexAi', 'Bedrock', 'XAi', 'Cohere', 'Mock'];
+export const PROVIDERS = ['Ollama', 'OllamaCloud', 'OpenAi', 'OpenAiCompatible', 'AzureOpenAi', 'Anthropic', 'Gemini', 'VertexAi', 'Bedrock', 'XAi', 'Cohere', 'Polyvox', 'Mock'];
 export const ENDPOINT_KINDS = ['Completion', 'Transcription'];
 export const DATABASE_TYPES = ['Sqlite', 'Mysql', 'Postgresql', 'SqlServer'];
 export const OTLP_PROTOCOLS = ['grpc', 'httpprotobuf'];
@@ -92,6 +92,8 @@ export const SETTINGS_SECTIONS = [
           { name: 'MaxOutputTokens', type: 'number', min: 16, max: 1000000 },
           { name: 'MaxInlineMediaBytes', type: 'number', min: 1048576, max: 1073741824, unit: 'bytes' },
           { name: 'MaxListenSeconds', type: 'nullableNumber', min: 10, max: 7200 },
+          { name: 'MaxAudioSeconds', type: 'nullableNumber', min: 1, max: 86400 },
+          { name: 'MaxUploadBytes', type: 'nullableNumber', min: 1048576, max: 107374182400 },
           { name: 'Active', type: 'bool' }
         ],
         newItem: () => ({
@@ -107,6 +109,8 @@ export const SETTINGS_SECTIONS = [
           MaxOutputTokens: 2048,
           MaxInlineMediaBytes: 20971520,
           MaxListenSeconds: null,
+          MaxAudioSeconds: null,
+          MaxUploadBytes: null,
           Active: true
         })
       }
@@ -140,7 +144,12 @@ export const SETTINGS_SECTIONS = [
       { path: 'Media.MeasureMinSilenceMs', type: 'number', min: 100, max: 30000, unit: 'ms', group: 'measure' },
       { path: 'Media.ClippingTruePeakDbtp', type: 'number', min: -6, max: 3, step: 0.1, float: true, group: 'measure' },
       { path: 'Media.ClippingMinPeaksPerMinute', type: 'number', min: 0, max: 100000, float: true, group: 'measure' },
-      { path: 'Media.MonoMaxSideDb', type: 'number', min: -120, max: 0, float: true, group: 'measure' }
+      { path: 'Media.MonoMaxSideDb', type: 'number', min: -120, max: 0, float: true, group: 'measure' },
+      { path: 'Media.TesseractPath', type: 'text', required: true, group: 'ocr' },
+      { path: 'Media.OcrLanguage', type: 'text', required: true, group: 'ocr' },
+      { path: 'Media.OcrTimeoutMs', type: 'number', min: 1000, max: 3600000, unit: 'ms', group: 'ocr' },
+      { path: 'Media.MaxParallelOcr', type: 'number', min: 1, max: 64, group: 'ocr' },
+      { path: 'Media.OcrMaxEdge', type: 'number', min: 256, max: 16384, group: 'ocr' }
     ]
   },
   {

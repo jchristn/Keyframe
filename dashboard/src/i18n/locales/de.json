@@ -766,7 +766,9 @@
       "audioInputHelp": "Akzeptiert Audio im Chat und kann daher Hör-Endpunkt sein und Szenenaudio hören.",
       "transcription": "Transkription",
       "transcriptionHelp": "Wandelt Sprache in Text um.",
-      "noAudioInputHelp": "Dieser Anbieter akzeptiert keine Audioeingabe und kann daher kein Hör-Endpunkt sein."
+      "noAudioInputHelp": "Dieser Anbieter akzeptiert keine Audioeingabe und kann daher kein Hör-Endpunkt sein.",
+      "diarization": "Sprecher kennzeichnen",
+      "diarizationHelp": "Kann Sprecher in Transkripten kennzeichnen."
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "Max. Ausgabe-Tokens",
           "Active": "Aktiv",
           "MaxInlineMediaBytes": "Max. Inline-Medien je Aufruf",
-          "MaxListenSeconds": "Hörbudget (Sekunden)"
+          "MaxListenSeconds": "Hörbudget (Sekunden)",
+          "MaxAudioSeconds": "Maximales Audio pro Anfrage mit Sprechern (Sekunden)",
+          "MaxUploadBytes": "Maximaler Upload pro Anfrage mit Sprechern (Bytes)"
         },
         "DefaultListening": "Standard-Hör-Endpunkt",
         "HealthProbeIntervalMs": "Prüfintervall (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "Min. Stille (ms)",
         "ClippingTruePeakDbtp": "Clipping-True-Peak (dBTP)",
         "ClippingMinPeaksPerMinute": "Clipping-Spitzen pro Minute",
-        "MonoMaxSideDb": "Mono-Schwelle (dB)"
+        "MonoMaxSideDb": "Mono-Schwelle (dB)",
+        "TesseractPath": "Pfad zu tesseract",
+        "OcrLanguage": "Standardsprache für OCR",
+        "OcrTimeoutMs": "OCR-Zeitlimit pro Bild",
+        "MaxParallelOcr": "Maximale parallele OCR-Prozesse",
+        "OcrMaxEdge": "Maximale Kantenlänge für OCR (Pixel)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Max. gleichzeitige Jobs",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "Messschwellen",
         "help": "Schwellen für die Werte zu Stille, Clipping und Mono unter Messwerte."
+      },
+      "ocr": {
+        "title": "Texterkennung (OCR)",
+        "help": "Lesen von Text in Bildern und Videos mit tesseract."
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "Wer bin ich",
       "dashboard": "Dieses Dashboard"
-    }
+    },
+    "ocr": "Texterkennung (OCR)",
+    "ocrMissingHelp": "Installieren Sie tesseract auf dem Server oder setzen Sie Media.TesseractPath in den Einstellungen. Nur OCR benötigt es."
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Auflösen",
@@ -1297,7 +1313,11 @@
       "Measure": "Messen",
       "SectionDetection": "Abschnittserkennung",
       "ListenExtraction": "Höraudio",
-      "Sections": "Abschnitte"
+      "Sections": "Abschnitte",
+      "ImageMetadata": "Bildmetadaten",
+      "Ocr": "Texterkennung",
+      "Subtitles": "Untertitel",
+      "FrameSelection": "Bildauswahl"
     },
     "progressStage": {
       "Queued": "In Warteschlange",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "Abschnitte werden erkannt",
       "Listen": "Höraudio wird vorbereitet",
       "ListenExtraction": "Höraudio wird vorbereitet",
-      "Sections": "Abschnitte werden analysiert"
+      "Sections": "Abschnitte werden analysiert",
+      "Ocr": "Text wird erkannt",
+      "Subtitles": "Untertitel werden extrahiert",
+      "FrameSelection": "Bilder werden ausgewählt"
     },
     "purpose": {
       "Summarize": "Zusammenfassen",
@@ -1807,5 +1830,64 @@
     "results": "Abschnittsergebnisse",
     "fields": "Abschnittsfelder",
     "transcript": "Transkript während dieses Abschnitts"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Texterkennung",
+      "enable": "Text erkennen (OCR)",
+      "help": "Liest Text mit Tesseract, nicht mit einem Modell. Jede Sprache muss auf dem Server installiert sein.",
+      "languages": "Sprachen",
+      "languagesHelp": "Tesseract-Codes, durch Kommas getrennt, zum Beispiel eng, deu. Leer lassen für den Serverstandard.",
+      "languagesInvalid": "Höchstens 8 Codes verwenden, zum Beispiel eng oder chi_sim.",
+      "interval": "Abtastintervall (ms)",
+      "maxFrames": "Maximale Bildanzahl",
+      "context": "Text an die Modelle geben",
+      "none": "Es wurde kein Text erkannt.",
+      "tab": "Text"
+    },
+    "columns": {
+      "time": "Zeit",
+      "position": "Position",
+      "text": "Text",
+      "confidence": "Konfidenz"
+    },
+    "subtitles": {
+      "enable": "Eingebettete Untertitel extrahieren",
+      "tab": "Untertitel",
+      "none": "Das Video hat keine Untertitelspuren.",
+      "imageBased": "Bildbasierte Spur: aufgeführt, nicht extrahiert.",
+      "notExtracted": "Diese Spur konnte nicht extrahiert werden.",
+      "default": "Standard",
+      "forced": "erzwungen",
+      "asTranscript": "Eine Untertitelspur als Transkript verwenden, wenn eine geeignet ist"
+    },
+    "speakers": {
+      "enable": "Sprecher kennzeichnen",
+      "help": "Erfordert einen Transkriptionsendpunkt mit Sprecherkennzeichnung, zum Beispiel Polyvox.",
+      "chunk": "Das Audio wurde in Teilen gesendet. Sprecherkennzeichnungen sind nur innerhalb eines Teils vergleichbar."
+    },
+    "source": {
+      "SpeechToText": "Quelle: Spracherkennung",
+      "SubtitleTrack": "Quelle: eingebettete Untertitelspur"
+    },
+    "frames": {
+      "quality": "Scharfe, unterschiedliche Bilder wählen",
+      "help": "Bewertet zusätzliche Kandidatenbilder und überspringt unscharfe, schlecht belichtete oder wiederholte. Dauert länger."
+    },
+    "chapters": "Kapitel",
+    "subtitleTracks": "Untertitelspuren",
+    "metadata": {
+      "heading": "Bildmetadaten",
+      "captureTime": "Aufgenommen",
+      "location": "Ort",
+      "camera": "Kamera",
+      "lens": "Objektiv",
+      "orientation": "Ausrichtung",
+      "title": "Titel",
+      "caption": "Beschreibung",
+      "keywords": "Schlagwörter",
+      "creator": "Urheber",
+      "copyright": "Copyright"
+    }
   }
 }

@@ -1,7 +1,7 @@
 # Keyframe server image.
 #
 # Build from the repository root so the build can reach src/ and assets/:
-#   docker build -f src/Keyframe.Server/Dockerfile -t jchristn77/keyframe-server:v0.1.0 .
+#   docker build -f src/Keyframe.Server/Dockerfile -t jchristn77/keyframe-server:v0.2.0 .
 #
 # Runtime layout:
 #   /app                       published server (includes assets/glyph.ico)
@@ -32,15 +32,19 @@ RUN dotnet publish src/Keyframe.Server/Keyframe.Server.csproj \
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
 
-# ffmpeg and ffprobe drive the media pipeline; curl backs the container healthcheck.
+# ffmpeg and ffprobe drive the media pipeline; tesseract reads text (OCR), with English plus the language packs below;
+# curl backs the container healthcheck. Add a language by extending the list with another tesseract-ocr-* package.
 RUN set -eux; \
     printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
         > /etc/apt/apt.conf.d/80-retries; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ffmpeg curl ca-certificates; \
+    apt-get install -y --no-install-recommends ffmpeg curl ca-certificates tesseract-ocr \
+        tesseract-ocr-eng tesseract-ocr-spa tesseract-ocr-fra tesseract-ocr-deu tesseract-ocr-ita tesseract-ocr-por \
+        tesseract-ocr-rus tesseract-ocr-ara tesseract-ocr-hin tesseract-ocr-jpn tesseract-ocr-chi-sim tesseract-ocr-msa; \
     rm -rf /var/lib/apt/lists/*; \
     ffmpeg -hide_banner -version | head -n 1; \
-    ffprobe -hide_banner -version | head -n 1
+    ffprobe -hide_banner -version | head -n 1; \
+    tesseract --list-langs
 
 WORKDIR /app
 RUN mkdir -p /app/config /app/data /app/temp /app/logs \

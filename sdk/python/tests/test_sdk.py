@@ -296,6 +296,38 @@ class TestProbe:
         assert props.has_audio
         assert props.video_codec == "h264"
 
+    def test_probe_new_members(self, user: KeyframeClient, media: Media) -> None:
+        video = user.probe.probe(ProbeRequest(media=media_from_file(media.video)))
+        assert video.chapters == [] and video.subtitle_tracks == [] and video.metadata is None
+
+    def test_ocr(self, user: KeyframeClient, media: Media) -> None:
+        request = ImageAnalysisRequest(image=media_from_file(media.image))
+        request.functions.ocr.enable = True
+        result = user.image.analyze(request)
+        if user.health.get().ocr_version:
+            assert result.ocr is not None and result.ocr.width > 0
+        else:
+            assert not result.success and any(e.startswith("Ocr: ") for e in result.errors)
+        request.functions.ocr.languages = ["not a code"]
+        with pytest.raises(KeyframeApiError) as error:
+            user.image.analyze(request)
+        assert error.value.status_code == 400
+
+    def test_subtitles_speakers_and_frame_selection(self, user: KeyframeClient, media: Media) -> None:
+        request = VideoAnalysisRequest(video=media_from_file(media.video))
+        request.frame_selection.mode = "Quality"
+        request.functions.scenes.enable = True
+        request.functions.scenes.summarize.enable = True
+        request.functions.subtitles.enable = True
+        request.functions.transcribe.enable = True
+        request.functions.transcribe.subtitles.enable = True
+        request.functions.transcribe.diarize.enable = True
+        result = user.video.analyze_and_wait(request, poll_interval_s=0.2, timeout_s=120)
+        assert result.subtitles == []
+        assert result.transcript is not None and result.transcript.source == "SpeechToText"
+        assert result.transcript.speaker_scope == "Recording" and result.transcript.segments[0].speaker == "SPEAKER_00"
+        assert all(len(scene.keyframes) >= 1 for scene in result.scenes)
+
     def test_probe_invalid_400(self, user: KeyframeClient) -> None:
         expect_api_error(400, lambda: user.probe.probe(ProbeRequest()))
 

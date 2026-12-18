@@ -58,7 +58,7 @@ from .models import (
 __all__ = ["KeyframeClient", "RawResponse", "media_from_url", "media_from_bytes", "media_from_file", "DEFAULT_BASE_URL"]
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8700"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 T = TypeVar("T")
 RequestLike = Union[Model, Mapping[str, Any]]

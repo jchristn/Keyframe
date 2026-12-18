@@ -8,7 +8,8 @@ namespace Keyframe.Core.Inference
     using Keyframe.Core.Enums;
 
     /// <summary>
-    /// Deterministic offline transcription client. Emits one segment per three seconds of the duration hint.
+    /// Deterministic offline transcription client. Emits one segment per three seconds of the duration hint. With speaker labels
+    /// requested, segments alternate between two speakers.
     /// Thread safety: safe for concurrent use.
     /// </summary>
     public class MockTranscriptionClient : ITranscriptionClient
@@ -56,10 +57,38 @@ namespace Keyframe.Core.Inference
             }
         }
 
+        /// <inheritdoc />
+        public bool SupportsDiarization
+        {
+            get
+            {
+                return true;
+            }
+        }
+
+        /// <inheritdoc />
+        public int? MaxAudioSeconds
+        {
+            get
+            {
+                return _MaxAudioSeconds;
+            }
+        }
+
+        /// <inheritdoc />
+        public long? MaxUploadBytes
+        {
+            get
+            {
+                return null;
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
+        private readonly int? _MaxAudioSeconds;
         private long _SegmentMs = 3000;
         private int _CallCount = 0;
 
@@ -72,12 +101,14 @@ namespace Keyframe.Core.Inference
         /// </summary>
         /// <param name="endpointName">Endpoint name.</param>
         /// <param name="model">Model name reported in responses.</param>
+        /// <param name="maxAudioSeconds">Longest audio one diarized request may carry, or null for no limit.</param>
         /// <exception cref="ArgumentNullException">Thrown when endpointName is null or empty.</exception>
-        public MockTranscriptionClient(string endpointName, string? model = "mock-whisper")
+        public MockTranscriptionClient(string endpointName, string? model = "mock-whisper", int? maxAudioSeconds = null)
         {
             if (String.IsNullOrWhiteSpace(endpointName)) throw new ArgumentNullException(nameof(endpointName));
             EndpointName = endpointName;
             Model = model;
+            _MaxAudioSeconds = maxAudioSeconds;
         }
 
         #endregion
@@ -112,7 +143,8 @@ namespace Keyframe.Core.Inference
                 {
                     StartMs = start,
                     EndMs = Math.Min(duration, start + _SegmentMs),
-                    Text = segment
+                    Text = segment,
+                    Speaker = request.Diarize ? "SPEAKER_0" + ((index - 1) % 2) : null
                 });
 
                 if (text.Length > 0) text.Append(' ');

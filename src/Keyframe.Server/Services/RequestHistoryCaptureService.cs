@@ -221,7 +221,7 @@ namespace Keyframe.Server.Services
             else
             {
                 bool truncated;
-                entry.RequestBody = Clip(requestBody, settings.MaxRequestBodyBytes, out truncated);
+                entry.RequestBody = Clip(PrivacyRedactor.Request(requestBody), settings.MaxRequestBodyBytes, out truncated);
                 entry.RequestBodyTruncated = truncated;
             }
 
@@ -232,7 +232,7 @@ namespace Keyframe.Server.Services
             else
             {
                 bool truncated;
-                entry.ResponseBody = Clip(responseBody, settings.MaxResponseBodyBytes, out truncated);
+                entry.ResponseBody = Clip(PrivacyRedactor.Response(responseBody), settings.MaxResponseBodyBytes, out truncated);
                 entry.ResponseBodyTruncated = truncated;
             }
 

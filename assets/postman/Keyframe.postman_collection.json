@@ -3,7 +3,7 @@
     "name": "Keyframe",
     "_postman_id": "5b8c3f0e-6a4d-4f1e-9a37-0c2d9e5b7a10",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Keyframe v0.1.0 (ALPHA) REST API: summaries and typed metadata from images, video, and audio (audio is heard by a listening model, not only transcribed), audio measurements and sections, segment retrieval, and analytics.\n\nSet the collection variables before sending: protocol, host, and port build baseUrl; accessKey is sent as x-api-key on every request; adminKey is used by admin-only requests (settings, restart, endpoint tests, request history deletion, analytics). sampleImageUrl, sampleVideoUrl, sampleAudioUrl, sampleMusicUrl, and sampleSectionsUrl must be publicly reachable, because the server refuses private-network URLs by default. listeningEndpoint names the endpoint the Listen requests use (llama-listen on the factory configuration).\n\nRun order that exercises everything: System, Image, Video / Analyze video (job), Audio / Analyze audio (job), Jobs / Get job until Succeeded, Jobs / Get job result, Segments, then Endpoints, Analytics, Settings, and Request History. Full reference: REST_API.md in the repository."
+    "description": "Keyframe v0.2.0 (ALPHA) REST API: summaries and typed metadata from images, video, and audio (audio is heard by a listening model, not only transcribed), audio measurements and sections, segment retrieval, and analytics.\n\nSet the collection variables before sending: protocol, host, and port build baseUrl; accessKey is sent as x-api-key on every request; adminKey is used by admin-only requests (settings, restart, endpoint tests, request history deletion, analytics). sampleImageUrl, sampleVideoUrl, sampleAudioUrl, sampleMusicUrl, and sampleSectionsUrl must be publicly reachable, because the server refuses private-network URLs by default. listeningEndpoint names the endpoint the Listen requests use (llama-listen on the factory configuration).\n\nRun order that exercises everything: System, Image, Video / Analyze video (job), Audio / Analyze audio (job), Jobs / Get job until Succeeded, Jobs / Get job result, Segments, then Endpoints, Analytics, Settings, and Request History. Full reference: REST_API.md in the repository."
   },
   "auth": {
     "type": "apikey",
@@ -386,6 +386,39 @@
           }
         },
         {
+          "name": "Read text in an image (OCR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/image",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "image"
+              ]
+            },
+            "description": "Recognize text with Tesseract, with confidence and boxes, and give it to the model as evidence. Remove Summarize and Context to run without any model endpoint.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Image\": {\n    \"Url\": \"{{sampleImageUrl}}\"\n  },\n  \"Functions\": {\n    \"Summarize\": {\n      \"Enable\": true\n    },\n    \"Ocr\": {\n      \"Enable\": true,\n      \"Languages\": [\n        \"eng\"\n      ],\n      \"MinConfidence\": 50,\n      \"Context\": {\n        \"Enable\": true\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Probe media",
           "request": {
             "method": "POST",
@@ -527,6 +560,102 @@
               }
             }
           ]
+        },
+        {
+          "name": "On-screen text, subtitles, and chapters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/video",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "video"
+              ]
+            },
+            "description": "No model calls: timed on-screen text, embedded subtitle tracks, and chapters (in Properties).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Video\": {\n    \"Url\": \"{{sampleVideoUrl}}\"\n  },\n  \"Wait\": true,\n  \"Functions\": {\n    \"Ocr\": {\n      \"Enable\": true,\n      \"SampleIntervalMs\": 1000,\n      \"MaxFrames\": 300\n    },\n    \"Subtitles\": {\n      \"Enable\": true\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('job accepted or finished', function () { pm.expect([200, 202]).to.include(pm.response.code); });",
+                  "const body = pm.response.json();",
+                  "if (body.Id && body.Id.startsWith('kfj_')) { pm.collectionVariables.set('jobId', body.Id); }",
+                  "const header = pm.response.headers.get('x-keyframe-job-id');",
+                  "if (header) { pm.collectionVariables.set('jobId', header); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Quality frames and subtitle transcript",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/video",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "video"
+              ]
+            },
+            "description": "Choose sharp, well-exposed, distinct frames, and use an embedded subtitle track as the transcript when one is suitable. Transcript.Source says which was used.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Video\": {\n    \"Url\": \"{{sampleVideoUrl}}\"\n  },\n  \"FrameSelection\": {\n    \"Mode\": \"Quality\",\n    \"CandidatesPerFrame\": 5\n  },\n  \"Functions\": {\n    \"Summarize\": {\n      \"Enable\": true\n    },\n    \"Scenes\": {\n      \"Enable\": true,\n      \"Summarize\": {\n        \"Enable\": true\n      }\n    },\n    \"Transcribe\": {\n      \"Enable\": true,\n      \"Subtitles\": {\n        \"Enable\": true\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('job accepted or finished', function () { pm.expect([200, 202]).to.include(pm.response.code); });",
+                  "const body = pm.response.json();",
+                  "if (body.Id && body.Id.startsWith('kfj_')) { pm.collectionVariables.set('jobId', body.Id); }",
+                  "const header = pm.response.headers.get('x-keyframe-job-id');",
+                  "if (header) { pm.collectionVariables.set('jobId', header); }"
+                ]
+              }
+            }
+          ],
+          "response": []
         },
         {
           "name": "Analyze video (text-only reduction)",
@@ -1223,6 +1352,50 @@
               "body": "{\n  \"Id\": \"kfa_example\",\n  \"MediaKind\": \"Audio\",\n  \"Success\": true,\n  \"Results\": {\n    \"Summary\": \"A voicemail from a dental office confirming a cleaning appointment on Thursday at 2:30 p.m.\"\n  },\n  \"Warnings\": [],\n  \"Errors\": [],\n  \"Listening\": {\n    \"Listened\": false,\n    \"Mode\": \"None\",\n    \"Reason\": \"NotRequested\",\n    \"Endpoint\": null,\n    \"Model\": null,\n    \"Rendition\": {\n      \"Format\": \"Mp3\",\n      \"SampleRate\": 16000,\n      \"Channels\": 1,\n      \"BitrateKbps\": 64\n    },\n    \"DurationMs\": 241000,\n    \"HeardMs\": 0,\n    \"Clips\": []\n  },\n  \"Measurements\": {\n    \"IntegratedLufs\": -9.4,\n    \"LoudnessRangeLu\": 5.1,\n    \"TruePeakDbtp\": 0.1,\n    \"PeakDbfs\": -0.3,\n    \"RmsDbfs\": -11.8,\n    \"CrestFactorDb\": 11.5,\n    \"PeakCount\": 214,\n    \"ClippingLikely\": true,\n    \"SilenceRatio\": 0.03,\n    \"SilenceCount\": 2,\n    \"LeadingSilenceMs\": 400,\n    \"TrailingSilenceMs\": 2100,\n    \"Channels\": 2,\n    \"StereoWidthDb\": -14.2,\n    \"EffectivelyMono\": false\n  },\n  \"Telemetry\": {\n    \"TotalMs\": 48210.5,\n    \"Stages\": [],\n    \"ModelCalls\": [],\n    \"Totals\": {\n      \"ModelCalls\": 3\n    }\n  }\n}"
             }
           ]
+        },
+        {
+          "name": "Transcript with speaker labels",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/audio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "audio"
+              ]
+            },
+            "description": "Needs a transcription endpoint that labels speakers, for example one named polyvox with Provider Polyvox.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Audio\": {\n    \"Url\": \"{{sampleAudioUrl}}\"\n  },\n  \"Listen\": {\n    \"Enable\": false\n  },\n  \"Functions\": {\n    \"Transcribe\": {\n      \"Enable\": true,\n      \"Endpoint\": \"polyvox\",\n      \"Diarize\": {\n        \"Enable\": true\n      }\n    },\n    \"Summarize\": {\n      \"Enable\": true\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 or 202, or 400 when no polyvox endpoint is configured', function () { pm.expect([200, 202, 400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
         },
         {
           "name": "Measure only",

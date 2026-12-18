@@ -70,7 +70,7 @@ namespace Keyframe.Core.Analysis
             if (videoLevel && textOnly)
                 _Services.Clients.GetCompletionClient(_Services.Clients.ResolveCompletionEndpoint(request.TextModel!.Endpoint, settings.Inference.DefaultText, settings.Inference.DefaultVision));
             if (functions.Transcribe.Enable)
-                _Services.Clients.GetTranscriptionClient(_Services.Clients.ResolveTranscriptionEndpoint(functions.Transcribe.Endpoint));
+                _Services.Transcripts.ResolveClient(functions.Transcribe);
         }
 
         /// <summary>
@@ -137,14 +137,7 @@ namespace Keyframe.Core.Analysis
                 context.TextModel = request.TextModel!.Name ?? textEndpoint.Model;
             }
 
-            ITranscriptionClient? stt = null;
-            if (functions.Transcribe.Enable)
-            {
-                EndpointSettings sttEndpoint = _Services.Clients.ResolveTranscriptionEndpoint(functions.Transcribe.Endpoint);
-                stt = _Services.Clients.GetTranscriptionClient(sttEndpoint);
-                context.TranscriptionEndpoint = sttEndpoint.Name;
-                context.TranscriptionModel = functions.Transcribe.Model ?? sttEndpoint.Model;
-            }
+            ITranscriptionClient? stt = _Services.Transcripts.ResolveClient(functions.Transcribe);
 
             VideoAnalysisResponse response = new VideoAnalysisResponse { MediaKind = MediaKindEnum.Video, RequestId = origin?.RequestId };
             Stopwatch sw = Stopwatch.StartNew();
@@ -190,15 +183,39 @@ namespace Keyframe.Core.Analysis
                     long duration = properties.DurationMs.Value;
                     long maxTimestamp = Math.Max(0, duration - 100);
 
-                    if (stt != null)
+                    if (functions.Subtitles.Enable)
                     {
-                        if (properties.HasAudio)
+                        context.ReportProgress("Subtitles", 0, 1, 7);
+                        using (StageTimer stage = context.BeginStage(AnalysisStageEnum.Subtitles))
                         {
-                            response.Transcript = await _Services.Transcription.TranscribeAsync(stt, resolved.Path, duration, functions.Transcribe, workspace, settings, context, 10, 25, token).ConfigureAwait(false);
+                            response.Subtitles = await _Services.Subtitles.ExtractAllAsync(resolved.Path, properties.SubtitleTracks, workspace, settings.Media.MaxParallelFfmpeg, token).ConfigureAwait(false);
                         }
-                        else
+
+                        foreach (SubtitleTrackResult track in response.Subtitles.Where(t => t.Reason == SubtitleSkipReasonEnum.ExtractionFailed))
+                            context.AddWarning("Subtitle track " + track.Track.Index + " could not be read.");
+                    }
+
+                    if (functions.Transcribe.Enable)
+                        response.Transcript = await _Services.Transcripts.GetAsync(stt, resolved.Path, properties, functions.Transcribe, response.Subtitles, workspace, settings, context, 10, 25, token).ConfigureAwait(false);
+
+                    if (functions.Ocr.Enable)
+                    {
+                        context.ReportProgress("Ocr", 0, 1, 25);
+                        using (StageTimer stage = context.BeginStage(AnalysisStageEnum.Ocr))
                         {
-                            context.AddWarning("Transcription skipped: the video has no audio stream.");
+                            try
+                            {
+                                response.Ocr = await _Services.Text.RecognizeVideoAsync(
+                                    resolved.Path, duration, Math.Max(properties.Width ?? 0, properties.Height ?? 0), functions.Ocr, workspace, settings.Media,
+                                    (done, total) => context.ReportProgress("Ocr", done, total, 25 + 5.0 * done / Math.Max(1, total)), token).ConfigureAwait(false);
+                                if (response.Ocr.SampleIntervalMs > functions.Ocr.SampleIntervalMs)
+                                    context.AddWarning("OCR sampled a frame every " + response.Ocr.SampleIntervalMs + "ms instead of " + functions.Ocr.SampleIntervalMs + "ms to stay within MaxFrames (" + functions.Ocr.MaxFrames + ").");
+                            }
+                            catch (MediaProcessingException ex)
+                            {
+                                stage.Fail(ex.Message);
+                                context.AddError("Ocr: " + ex.Message);
+                            }
                         }
                     }
 
@@ -213,7 +230,10 @@ namespace Keyframe.Core.Analysis
                     }
 
                     Dictionary<long, NormalizedImage> frames = new Dictionary<long, NormalizedImage>();
-                    List<List<long>> sceneStamps = boundaries
+                    bool byQuality = request.FrameSelection.Mode == FrameSelectionModeEnum.Quality;
+                    List<List<long>> sceneStamps = sceneWork && byQuality
+                        ? await SelectFramesAsync(resolved.Path, boundaries, functions.Scenes.FramesPerScene, request.FrameSelection, maxTimestamp, workspace, settings, context, token).ConfigureAwait(false)
+                        : boundaries
                         .Select(b => sceneWork ? FrameSampler.Evenly(b.StartMs, b.EndMs, functions.Scenes.FramesPerScene, maxTimestamp) : new List<long>())
                         .ToList();
 
@@ -221,7 +241,9 @@ namespace Keyframe.Core.Analysis
                     if (videoLevel && !textOnly)
                     {
                         List<long> all = sceneStamps.SelectMany(s => s).Distinct().OrderBy(t => t).ToList();
-                        videoStamps = all.Count > 0 ? PickEvenly(all, request.SampleFrames) : FrameSampler.Evenly(0, duration, request.SampleFrames, maxTimestamp);
+                        if (all.Count > 0) videoStamps = PickEvenly(all, request.SampleFrames);
+                        else if (!byQuality) videoStamps = FrameSampler.Evenly(0, duration, request.SampleFrames, maxTimestamp);
+                        else videoStamps = await SelectAcrossVideoAsync(resolved.Path, duration, request, maxTimestamp, workspace, settings, context, token).ConfigureAwait(false);
                     }
 
                     List<long> needed = sceneStamps.SelectMany(s => s).Concat(videoStamps).Distinct().OrderBy(t => t).ToList();
@@ -249,7 +271,7 @@ namespace Keyframe.Core.Analysis
                         response.Listening = new ListeningInfo { Rendition = scenePlan.Rendition, DurationMs = duration, Reason = scenePlan.Reason };
                         if (scenePlan.Reason == ListenSkipReasonEnum.EndpointUnhealthy)
                             context.AddWarning("The vision endpoint '" + visionEndpoint!.Name + "' is unhealthy; scenes use frames and transcript without audio.");
-                        response.Scenes = await AnalyzeScenesAsync(vision, request, boundaries, sceneStamps, frames, thumbnails, response.Transcript, scenePlan, response.Listening, resolved.Path, workspace, settings, context, token).ConfigureAwait(false);
+                        response.Scenes = await AnalyzeScenesAsync(vision, request, boundaries, sceneStamps, frames, thumbnails, response.Transcript, functions.Ocr.Context.Enable ? response.Ocr : null, scenePlan, response.Listening, resolved.Path, workspace, settings, context, token).ConfigureAwait(false);
                         KeyframeMetrics.RecordListen("video", response.Listening.Mode.ToString().ToLowerInvariant(), response.Listening.Reason.HasValue ? response.Listening.Reason.Value.ToString() : "none");
                     }
 
@@ -294,6 +316,37 @@ namespace Keyframe.Core.Analysis
 
         #region Private-Methods
 
+        private static string? RecognizedText(VideoOcrResult ocr, long startMs, long endMs, KeyframeSettings settings)
+        {
+            string? text = TextRecognizer.Render(ocr, startMs, endMs, TimeFormat.Format);
+            return text == null ? null : PromptBuilder.Truncate(text, settings.Inference.MaxTranscriptCharacters);
+        }
+
+        private async Task<List<List<long>>> SelectFramesAsync(
+            string path,
+            List<SceneBoundary> ranges,
+            int count,
+            FrameSelectionSpec spec,
+            long maxTimestamp,
+            MediaWorkspace workspace,
+            KeyframeSettings settings,
+            AnalysisContext context,
+            CancellationToken token)
+        {
+            context.ReportProgress("FrameSelection", 0, ranges.Count, 33);
+            using (StageTimer stage = context.BeginStage(AnalysisStageEnum.FrameSelection))
+            {
+                return await _Services.FrameSelector.SelectAsync(path, ranges, count, spec.CandidatesPerFrame, maxTimestamp, workspace, settings.Media.MaxParallelFfmpeg, token).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<List<long>> SelectAcrossVideoAsync(string path, long duration, VideoAnalysisRequest request, long maxTimestamp, MediaWorkspace workspace, KeyframeSettings settings, AnalysisContext context, CancellationToken token)
+        {
+            List<SceneBoundary> whole = new List<SceneBoundary> { new SceneBoundary { StartMs = 0, EndMs = duration } };
+            List<List<long>> chosen = await SelectFramesAsync(path, whole, request.SampleFrames, request.FrameSelection, maxTimestamp, workspace, settings, context, token).ConfigureAwait(false);
+            return chosen[0];
+        }
+
         private async Task<List<SceneResult>> AnalyzeScenesAsync(
             IInferenceClient? vision,
             VideoAnalysisRequest request,
@@ -302,6 +355,7 @@ namespace Keyframe.Core.Analysis
             Dictionary<long, NormalizedImage> frames,
             Dictionary<long, string> thumbnails,
             TranscriptResult? transcript,
+            VideoOcrResult? ocr,
             ListenPlan plan,
             ListeningInfo listening,
             string path,
@@ -365,7 +419,8 @@ namespace Keyframe.Core.Analysis
                         Description = "These are " + scene.Keyframes.Count + " frames, in order, from one scene of a video, covering " +
                             TimeFormat.Format(scene.StartMs) + " to " + TimeFormat.Format(scene.EndMs) + ".",
                         CallerContext = ContextFormatter.Render(request.Context),
-                        Transcript = scene.TranscriptText,
+                        Transcript = transcript == null ? null : TranscriptSlicer.ForModel(transcript, scene.StartMs, scene.EndMs),
+                        RecognizedText = ocr == null ? null : RecognizedText(ocr, scene.StartMs, scene.EndMs, settings),
                         Images = scene.Keyframes
                             .Where(k => frames.ContainsKey(k.TimestampMs))
                             .Select(k => new InferenceImage
@@ -489,7 +544,8 @@ namespace Keyframe.Core.Analysis
                 Noun = "the video",
                 Description = description,
                 CallerContext = ContextFormatter.Render(request.Context),
-                Transcript = response.Transcript == null ? null : PromptBuilder.Truncate(response.Transcript.Text, settings.Inference.MaxTranscriptCharacters),
+                Transcript = response.Transcript == null ? null : PromptBuilder.Truncate(TranscriptSlicer.ForModel(response.Transcript), settings.Inference.MaxTranscriptCharacters),
+                RecognizedText = request.Functions.Ocr.Context.Enable && response.Ocr != null ? RecognizedText(response.Ocr, 0, Int64.MaxValue, settings) : null,
                 Notes = notes.Length > 0 ? "Scene summaries:\n" + notes.ToString() : null,
                 Images = images
             };

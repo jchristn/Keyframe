@@ -26,6 +26,16 @@ namespace Test.Shared
         public string BaseUrl { get; }
 
         /// <summary>
+        /// Server root, for providers without a version prefix.
+        /// </summary>
+        public string RootUrl { get; }
+
+        /// <summary>
+        /// Body returned by POST /transcribe (Polyvox), given the number of earlier requests to it.
+        /// </summary>
+        public Func<int, string> PolyvoxReply { get; set; } = n => "{\"segments\":[],\"segment_count\":0}";
+
+        /// <summary>
         /// Status code returned for every request. Default 200.
         /// </summary>
         public int StatusCode { get; set; } = 200;
@@ -59,6 +69,7 @@ namespace Test.Shared
         private readonly ConcurrentQueue<StubRequest> _Requests = new ConcurrentQueue<StubRequest>();
         private readonly CancellationTokenSource _Stopping = new CancellationTokenSource();
         private readonly Task _Loop;
+        private int _PolyvoxCalls = 0;
 
         #endregion
 
@@ -78,6 +89,7 @@ namespace Test.Shared
             _Listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
             _Listener.Start();
             BaseUrl = "http://127.0.0.1:" + port + "/v1";
+            RootUrl = "http://127.0.0.1:" + port;
             _Loop = Task.Run(() => LoopAsync(_Stopping.Token));
         }
 
@@ -140,12 +152,18 @@ namespace Test.Shared
             }
 
             string path = ctx.Request.Url?.AbsolutePath ?? "/";
-            _Requests.Enqueue(new StubRequest { Path = path, ContentType = ctx.Request.ContentType, Body = body });
+            _Requests.Enqueue(new StubRequest { Path = path, ContentType = ctx.Request.ContentType, Body = body, Authorization = ctx.Request.Headers["Authorization"] });
 
             string reply;
             if (StatusCode != 200)
             {
-                reply = "{\"error\":{\"message\":\"stub status " + StatusCode + "\",\"type\":\"stub\"}}";
+                reply = path == "/transcribe"
+                    ? "{\"error\":\"stub\",\"detail\":\"stub status " + StatusCode + "\"}"
+                    : "{\"error\":{\"message\":\"stub status " + StatusCode + "\",\"type\":\"stub\"}}";
+            }
+            else if (path == "/transcribe")
+            {
+                reply = PolyvoxReply(Interlocked.Increment(ref _PolyvoxCalls) - 1);
             }
             else if (path.EndsWith("/audio/transcriptions", StringComparison.Ordinal))
             {

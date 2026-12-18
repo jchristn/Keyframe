@@ -5,5 +5,9 @@ namespace Keyframe.Sdk.Responses
     /// </summary>
     public class ImageAnalysisResponse : AnalysisResponse
     {
+        /// <summary>
+        /// Recognized text, when Functions.Ocr.Enable is true and recognition succeeded.
+        /// </summary>
+        public OcrResult? Ocr { get; set; } = null;
     }
 }

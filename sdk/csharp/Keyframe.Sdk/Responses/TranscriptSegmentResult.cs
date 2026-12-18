@@ -19,5 +19,10 @@ namespace Keyframe.Sdk.Responses
         /// Segment text.
         /// </summary>
         public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Speaker label, for example "SPEAKER_00". Null when unknown or when labels were not requested. Labels are not identities.
+        /// </summary>
+        public string? Speaker { get; set; } = null;
     }
 }

@@ -1,10 +1,12 @@
 namespace Keyframe.Sdk.Requests
 {
     /// <summary>
-    /// Speech-to-text options for video.
+    /// Speech-to-text options for video and audio.
     /// </summary>
     public class TranscribeSpec
     {
+        #region Public-Members
+
         /// <summary>
         /// Whether to transcribe the audio track. Default false.
         /// </summary>
@@ -29,5 +31,44 @@ namespace Keyframe.Sdk.Requests
         /// Optional prompt to guide spelling of names and terms.
         /// </summary>
         public string? Prompt { get; set; } = null;
+
+        /// <summary>
+        /// Use a suitable embedded subtitle track instead of speech-to-text. Never null. Off by default.
+        /// </summary>
+        public SubtitleTranscriptSpec Subtitles
+        {
+            get
+            {
+                return _Subtitles;
+            }
+            set
+            {
+                _Subtitles = value ?? new SubtitleTranscriptSpec();
+            }
+        }
+
+        /// <summary>
+        /// Speaker labels, for transcription endpoints that support them. Never null. Off by default.
+        /// </summary>
+        public DiarizeSpec Diarize
+        {
+            get
+            {
+                return _Diarize;
+            }
+            set
+            {
+                _Diarize = value ?? new DiarizeSpec();
+            }
+        }
+
+        #endregion
+
+        #region Private-Members
+
+        private SubtitleTranscriptSpec _Subtitles = new SubtitleTranscriptSpec();
+        private DiarizeSpec _Diarize = new DiarizeSpec();
+
+        #endregion
     }
 }

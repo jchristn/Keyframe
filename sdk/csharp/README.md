@@ -2,12 +2,12 @@
 
 C# client for the Keyframe REST API. Keyframe summarizes images, video, and audio and extracts typed metadata fields. This package targets `net8.0` and `net10.0`.
 
-Version 0.1.0 (ALPHA).
+Version 0.2.0 (ALPHA).
 
 ## Install
 
 ```bash
-dotnet add package Keyframe.Sdk --version 0.1.0
+dotnet add package Keyframe.Sdk --version 0.2.0
 ```
 
 Or reference `sdk/csharp/Keyframe.Sdk/Keyframe.Sdk.csproj` directly.
@@ -101,6 +101,31 @@ VideoAnalysisResponse fetched = await client.Jobs.GetResultAsync(job.Id);
 ```
 
 When `Wait = true` and the job finishes inside `WaitTimeoutMs`, `AnalyzeAsync` returns the result directly (`submitted.Result`, with `JobId` taken from the `x-keyframe-job-id` header). A job that finished without succeeding comes back as `submitted.Job`.
+
+### Text, subtitles, and speakers
+
+Text recognition, subtitles, speaker labels, and quality frame selection are all opt-in. Chapters, subtitle track listings, and image metadata come back in the properties without asking.
+
+```csharp
+VideoAnalysisRequest request = new VideoAnalysisRequest
+{
+    Video = MediaSources.FromUrl("https://example.com/talk.mkv"),
+    FrameSelection = new FrameSelectionSpec { Mode = FrameSelectionModeEnum.Quality },
+    Functions = new VideoFunctionsSpec
+    {
+        Ocr = new OcrSpec { Enable = true, SampleIntervalMs = 2000 },
+        Subtitles = new SubtitlesSpec { Enable = true },
+        Transcribe = new TranscribeSpec
+        {
+            Enable = true,
+            Subtitles = new SubtitleTranscriptSpec { Enable = true },
+            Diarize = new DiarizeSpec { Enable = true }
+        }
+    }
+};
+```
+
+Read `Ocr.Entries`, `Subtitles`, `Transcript.Source`, and `Transcript.Segments[].Speaker` from the result. Check `Transcript.SpeakerScope` before comparing speakers: with `Chunk`, labels only match within a part. For images, `Properties.Metadata` holds capture time, camera, caption, and GPS, so treat it as personal data.
 
 ## Audio
 

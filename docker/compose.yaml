@@ -32,7 +32,7 @@ services:
     container_name: keyframe-server
     # The Prometheus scrape endpoint binds this hostname and answers only requests addressed to it.
     hostname: keyframe-server
-    image: 'jchristn77/keyframe-server:v0.1.0'
+    image: 'jchristn77/keyframe-server:v0.2.0'
     ports:
       - "8700:8700"
     # The in-process Prometheus endpoint (9464) stays on the compose network: it is anonymous.
@@ -78,7 +78,7 @@ services:
   # ------------------------------------------------------------------
   keyframe-dashboard:
     container_name: keyframe-dashboard
-    image: 'jchristn77/keyframe-dashboard:v0.1.0'
+    image: 'jchristn77/keyframe-dashboard:v0.2.0'
     ports:
       - "8701:8701"
     environment:
@@ -100,7 +100,7 @@ services:
   # ------------------------------------------------------------------
   keyframe-mcp:
     container_name: keyframe-mcp
-    image: 'jchristn77/keyframe-mcp:v0.1.0'
+    image: 'jchristn77/keyframe-mcp:v0.2.0'
     ports:
       - "8702:8702"
       - "8703:8703"

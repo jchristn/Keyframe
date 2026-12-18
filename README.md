@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>v0.1.0 - ALPHA</b> - API and structure may change without notice
+  <b>v0.2.0 - ALPHA</b> - API and structure may change without notice
 </p>
 
 # Keyframe
@@ -19,6 +19,7 @@ Most media metadata work ends up as a pile of one-off scripts: something to pull
 - **Ask for exactly what you need.** Define fields with a key, a type (`Boolean`, `String`, `Integer`, `Number`, `Enum`, `StringList`, `Object`), and a prompt. Keyframe returns values coerced to those types, with per-field validity and warnings when it had to clamp or truncate.
 - **Video without the plumbing.** Scene boundaries come from ffmpeg, so they are exact to the frame. Models describe what is in each scene; they are never trusted to decide where a cut is.
 - **Audio is heard, not only transcribed.** A transcript cannot tell you whether a track is live, which instruments play, or anything at all about an instrumental. Keyframe sends the audio itself to a listening model, keeps the transcript as a hint the model is told to overrule, and says in every response whether the audio was actually heard (`Listening.Listened`) or the answer came from the transcript.
+- **Read what is already there.** Text in pictures and on screen (OCR), embedded subtitles and chapters, and EXIF, IPTC, and XMP metadata are read directly, without a model guessing at them.
 - **Cheap work first.** Media properties, scene detection, frame extraction, audio measurements, and section detection are deterministic and run before any model is called. Model calls happen only for the functions you enable.
 - **See where the time and tokens went.** Stage timings, per-call latency, attempts, and token counts come back in every response, and the same signals flow to Prometheus, Tempo, and Grafana.
 
@@ -144,7 +145,7 @@ An audio job runs its stages in this order, each only when its function is on: `
 
 ## Getting started
 
-Keyframe needs the .NET 10 SDK and ffmpeg (with ffprobe) on the PATH.
+Keyframe needs the .NET 10 SDK and ffmpeg (with ffprobe) on the PATH. Text recognition also needs [Tesseract](https://github.com/tesseract-ocr/tesseract) and its language data (`brew install tesseract tesseract-lang`, or `apt install tesseract-ocr` plus packages such as `tesseract-ocr-deu`); everything else works without it. The Docker image includes both.
 
 ```bash
 git clone https://github.com/jchristn/Keyframe.git
@@ -298,6 +299,7 @@ The Ollama endpoints use `MaxOutputTokens` 4096 and `TimeoutMs` 300000, because 
 | `Gemini` | Optional | Required | Yes | Yes | No | No |
 | `XAi` | Optional | Required | Yes | No | Yes | No |
 | `Cohere` | Optional | Required | Yes | No | No | No |
+| `Polyvox` | Required (for example `http://127.0.0.1:8001`) | Optional | No | No | No | Yes, with speaker labels |
 | `VertexAi`, `Bedrock` | Not yet supported: they need credential settings Keyframe does not have yet | | | | | |
 
 "Images: Yes" means the provider accepts images; the model you name must be a vision model. "Audio input: Yes" means a completion endpoint on that provider can listen (the `Mock` provider can too); the model you name must understand audio. The `OpenAi` and `AzureOpenAi` providers use the Responses API clients, which take no audio, so OpenAI's audio models are reached through an `OpenAiCompatible` endpoint at `https://api.openai.com/v1` (see [Listening to audio](#listening-to-audio)). Where native JSON output is not available, extraction describes the schema in the prompt and parses the reply leniently, with one repair attempt. `GET /v1.0/endpoints` reports `ProviderAvailable`, `SupportsImages`, `SupportsAudioInput`, `SupportsStructuredOutput`, and `SupportsTranscription` for each endpoint.
@@ -316,6 +318,31 @@ Example: switch the default vision model to the larger Qwen model and add a host
 ```
 
 Reasoning models spend output tokens on thinking, so give them a generous `MaxOutputTokens`.
+
+### Speaker labels with Polyvox
+
+Most transcription servers do not say who is speaking. Polyvox does, so it has its own provider:
+
+```json
+{ "Name": "polyvox", "Provider": "Polyvox", "Kind": "Transcription", "Endpoint": "http://127.0.0.1:8001", "MaxConcurrentRequests": 1, "TimeoutMs": 3600000, "Active": true }
+```
+
+Polyvox listens on port 8000 by default, the same as the Whisper server above, so this example publishes it on 8001. Keep `MaxConcurrentRequests` at 1 unless the server has room for more, and leave `TimeoutMs` long, because the whole recording goes in one request. Then ask for labels with `"Transcribe": { "Enable": true, "Endpoint": "polyvox", "Diarize": { "Enable": true } }`. See [Speaker labels](REST_API.md#speaker-labels) for what happens when a recording is too long to send whole.
+
+## Text, subtitles, and metadata
+
+Some of what you want from a file is written in it. These read it directly:
+
+| What | How to ask | Where it appears |
+|---|---|---|
+| Text in an image, or on screen in a video | `Functions.Ocr.Enable` | `Ocr` |
+| Embedded subtitles | `Functions.Subtitles.Enable` | `Subtitles` |
+| Subtitles as the transcript | `Functions.Transcribe.Subtitles.Enable` | `Transcript`, with `Source` |
+| Chapters and the list of subtitle tracks | always | `Properties` |
+| Capture time, GPS, camera, caption, keywords, copyright | always, for images | `Properties.Metadata` |
+| Sharper, more varied frames for the models | `FrameSelection.Mode: "Quality"` | `Scenes[].Keyframes` |
+
+Photos often carry GPS coordinates. Keyframe returns them to the caller and keeps them out of logs, telemetry, and request history; set `IncludeProperties` to false if you do not want them back. Details are in [REST_API.md](REST_API.md#text-in-images-and-frames-ocr).
 
 ## Listening to audio
 
@@ -439,7 +466,7 @@ And sending audio to a hosted provider is a rights decision, as noted above.
 
 ## Docker
 
-`docker/compose.yaml` runs the server, dashboard, and MCP server from Docker Hub (`jchristn77/keyframe-server`, `jchristn77/keyframe-dashboard`, `jchristn77/keyframe-mcp`, tagged `v0.1.0`) with the observability stack and a `keyframe-whisper` speech-to-text service (speaches `0.8.3-cpu`, port 8000 on host loopback, models cached in the `whisper-models` volume). A one-shot `keyframe-whisper-init` service downloads `Systran/faster-whisper-small` on first start, because speaches 0.8.3 does not fetch models on demand. Vision and text models come from Ollama on the host and the listening model from llama-server on the host, both reached through `host.docker.internal`:
+`docker/compose.yaml` runs the server, dashboard, and MCP server from Docker Hub (`jchristn77/keyframe-server`, `jchristn77/keyframe-dashboard`, `jchristn77/keyframe-mcp`, tagged `v0.2.0`) with the observability stack and a `keyframe-whisper` speech-to-text service (speaches `0.8.3-cpu`, port 8000 on host loopback, models cached in the `whisper-models` volume). A one-shot `keyframe-whisper-init` service downloads `Systran/faster-whisper-small` on first start, because speaches 0.8.3 does not fetch models on demand. Vision and text models come from Ollama on the host and the listening model from llama-server on the host, both reached through `host.docker.internal`:
 
 ```bash
 ollama pull gemma3:4b && ollama pull qwen3-vl:8b && ollama pull gpt-oss:20b
@@ -450,11 +477,15 @@ docker compose up -d
 
 Optional profiles add model containers: `ollama` (Ollama, models in `docker/ollama-models`), `listen` (llama-server on CPU, port 8720), and `listen-gpu` (vLLM on an NVIDIA GPU, port 8730); see [The local listening server](#the-local-listening-server). Host ports: server 8700, dashboard 8701, MCP 8702 (HTTP), 8703 (TCP), and 8704 (WebSocket), Whisper 8000, llama-server 8720, vLLM 8730, Grafana 3700, Prometheus 9700, Tempo 3710, and OTLP 4717 (gRPC) and 4718 (HTTP).
 
-To build and publish multi-architecture images (linux/amd64 and linux/arm64/v8), run `build-all.sh` or `build-all.bat` from the repository root with a tag, for example `./build-all.sh v0.1.0`. Each image is tagged with that tag and `latest`, pushed, and then pulled locally. `build-server`, `build-mcp`, and `build-dashboard` build one image each.
+To build and publish multi-architecture images (linux/amd64 and linux/arm64/v8), run `build-all.sh` or `build-all.bat` from the repository root with a tag, for example `./build-all.sh v0.2.0`. Each image is tagged with that tag and `latest`, pushed, and then pulled locally. `build-server`, `build-mcp`, and `build-dashboard` build one image each.
 
 ## AOT support
 
 Keyframe is not AOT capable. The server relies on reflection-based JSON serialization and hosts ffmpeg as a child process, so there is no `Test.Aot` project.
+
+## Third-party components
+
+The server uses [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) (Apache-2.0) and XmpCore (BSD) to read image metadata. The Docker image installs Ubuntu's packages of ffmpeg and Tesseract (Apache-2.0), which Keyframe runs as separate processes.
 
 ## License
 

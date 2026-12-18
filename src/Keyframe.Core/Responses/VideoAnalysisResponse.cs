@@ -21,5 +21,15 @@ namespace Keyframe.Core.Responses
         /// Whether scene calls heard the scene audio, present whenever scenes are enabled.
         /// </summary>
         public ListeningInfo? Listening { get; set; } = null;
+
+        /// <summary>
+        /// Text recognized on screen, when Functions.Ocr.Enable is true and recognition succeeded.
+        /// </summary>
+        public VideoOcrResult? Ocr { get; set; } = null;
+
+        /// <summary>
+        /// Every subtitle track with its text, when Functions.Subtitles.Enable is true. Image-based tracks are listed without text.
+        /// </summary>
+        public List<SubtitleTrackResult>? Subtitles { get; set; } = null;
     }
 }

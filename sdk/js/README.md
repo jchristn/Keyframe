@@ -6,7 +6,7 @@ JavaScript client for the Keyframe REST API. Keyframe summarizes images, video, 
 - Node 20 or later, and modern browsers.
 - Types ship in `src/index.d.ts`.
 
-Version 0.1.0 (ALPHA).
+Version 0.2.0 (ALPHA).
 
 ## Install
 
@@ -102,6 +102,24 @@ try {
 ```
 
 With `Wait: true`, `video.analyze` may resolve with `result` set directly (the job id comes from the `x-keyframe-job-id` header). A job that finished without succeeding comes back as `job`.
+
+### Text, subtitles, and speakers
+
+Text recognition, subtitles, speaker labels, and quality frame selection are all opt-in. Chapters, subtitle track listings, and image metadata come back in the properties without asking.
+
+```js
+const request = {
+  Video: { Url: 'https://example.com/talk.mkv' },
+  FrameSelection: { Mode: 'Quality' },
+  Functions: {
+    Ocr: { Enable: true, SampleIntervalMs: 2000 },
+    Subtitles: { Enable: true },
+    Transcribe: { Enable: true, Subtitles: { Enable: true }, Diarize: { Enable: true } }
+  }
+};
+```
+
+Read `Ocr.Entries`, `Subtitles`, `Transcript.Source`, and `Transcript.Segments[].Speaker` from the result. Check `Transcript.SpeakerScope` before comparing speakers: with `Chunk`, labels only match within a part. For images, `Properties.Metadata` holds capture time, camera, caption, and GPS, so treat it as personal data.
 
 ## Audio
 

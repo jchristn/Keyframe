@@ -228,7 +228,7 @@ export function settingsResponse(over = {}) {
 
 export const OPENAPI = {
   openapi: '3.0.1',
-  info: { title: 'Keyframe', version: '0.1.0' },
+  info: { title: 'Keyframe', version: '0.2.0' },
   tags: [{ name: 'Analysis' }, { name: 'Jobs' }, { name: 'Analytics' }, { name: 'System' }],
   paths: {
     '/v1.0/image': { post: { tags: ['Analysis'], operationId: 'AnalyzeImage', summary: 'Analyze an image', requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { Image: { type: 'object' } } } } } } } },

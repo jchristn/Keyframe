@@ -19,5 +19,11 @@ namespace Keyframe.Core.Media
         /// </summary>
         [JsonPropertyName("format")]
         public FfprobeFormat? Format { get; set; } = null;
+
+        /// <summary>
+        /// Chapters.
+        /// </summary>
+        [JsonPropertyName("chapters")]
+        public List<FfprobeChapter>? Chapters { get; set; } = null;
     }
 }

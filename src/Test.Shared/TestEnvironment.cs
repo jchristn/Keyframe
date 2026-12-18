@@ -41,6 +41,17 @@ namespace Test.Shared
         }
 
         /// <summary>
+        /// Skip reason when ffmpeg or tesseract is missing, else null.
+        /// </summary>
+        public static string? OcrSkipReason
+        {
+            get
+            {
+                return FfmpegSkipReason ?? (_TesseractAvailable.Value ? null : "tesseract not found on PATH");
+            }
+        }
+
+        /// <summary>
         /// Root directory for test artifacts.
         /// </summary>
         public static string Root
@@ -56,6 +67,7 @@ namespace Test.Shared
         #region Private-Members
 
         private static readonly Lazy<bool> _FfmpegAvailable = new Lazy<bool>(DetectFfmpeg, LazyThreadSafetyMode.ExecutionAndPublication);
+        private static readonly Lazy<bool> _TesseractAvailable = new Lazy<bool>(DetectTesseract, LazyThreadSafetyMode.ExecutionAndPublication);
         private static readonly Lazy<string> _Root = new Lazy<string>(CreateRoot, LazyThreadSafetyMode.ExecutionAndPublication);
         private static readonly SemaphoreSlim _FixtureLock = new SemaphoreSlim(1);
 
@@ -93,6 +105,76 @@ namespace Test.Shared
             settings.Inference.DefaultVision = "mock";
             settings.Inference.DefaultText = null;
             settings.Inference.DefaultTranscription = "mock-stt";
+        }
+
+        /// <summary>
+        /// Path to an image of one line of text.
+        /// </summary>
+        /// <param name="text">Text; see ImageBuilder.WriteText.</param>
+        /// <param name="filter">Extra ffmpeg filter, or "null" for none.</param>
+        /// <param name="extension">Output extension.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Path.</returns>
+        public static Task<string> TextImageAsync(string text, string filter, string extension, CancellationToken token)
+        {
+            string source = TextSource(text);
+            return FixtureAsync("text-" + text.Replace(' ', '-') + "-" + filter.Replace('=', '-') + "." + extension, new[] { "-i", source, "-frames:v", "1", "-vf", filter }, token);
+        }
+
+        /// <summary>
+        /// Path to a 12 second video: OPEN THE DOOR for 4 s, a blank 2 s, then CLOSE THE GATE for 6 s.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Path.</returns>
+        public static Task<string> TextVideoAsync(CancellationToken token)
+        {
+            return FixtureAsync("text-video.mp4", new[]
+            {
+                "-loop", "1", "-framerate", "10", "-t", "4", "-i", TextSource("OPEN THE DOOR"),
+                "-loop", "1", "-framerate", "10", "-t", "2", "-i", TextSource(String.Empty),
+                "-loop", "1", "-framerate", "10", "-t", "6", "-i", TextSource("CLOSE THE GATE"),
+                "-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]", "-map", "[v]",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p"
+            }, token);
+        }
+
+        /// <summary>
+        /// Path to a 12 second Matroska video with sound, two chapters, a default English text track, a forced French text
+        /// track, a PGS track, and a VobSub track.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Path.</returns>
+        public static Task<string> SubtitledVideoAsync(CancellationToken token)
+        {
+            string english = WriteFixtureText("english.srt", "1\n00:00:01,000 --> 00:00:02,500\n<i>Good morning.</i>\n\n2\n00:00:03,000 --> 00:00:05,250\nThe train\nleaves at nine.\n");
+            string french = WriteFixtureText("french.srt", "1\n00:00:01,000 --> 00:00:02,000\nSortie\n");
+            string chapters = WriteFixtureText("chapters.txt", ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=Opening\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=12000\n");
+            string pgs = Path.Combine(Root, "fixtures", "caption.sup");
+            File.WriteAllBytes(pgs, ImageBuilder.Pgs());
+            return FixtureAsync("subtitled.mkv", new[]
+            {
+                "-f", "lavfi", "-i", "testsrc=duration=12:size=320x240:rate=10",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=12",
+                "-i", english, "-i", french, "-fix_sub_duration", "-i", pgs, "-i", chapters,
+                "-map", "0:v", "-map", "1:a", "-map", "2:s", "-map", "3:s", "-map", "4:s", "-map", "4:s", "-map_chapters", "5",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-c:s:0", "srt", "-c:s:1", "srt", "-c:s:2", "copy", "-c:s:3", "dvdsub",
+                "-metadata:s:s:0", "language=eng", "-metadata:s:s:0", "title=English", "-disposition:s:0", "default",
+                "-metadata:s:s:1", "language=fra", "-disposition:s:1", "forced", "-metadata:s:s:2", "language=deu"
+            }, token);
+        }
+
+        /// <summary>
+        /// Path to an 8 second video that is sharp only in the last 0.4 s of every 2 s, and blurred otherwise.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Path.</returns>
+        public static Task<string> PartlyBlurredVideoAsync(CancellationToken token)
+        {
+            return FixtureAsync("blurred.mp4", new[]
+            {
+                "-f", "lavfi", "-i", "testsrc2=duration=8:size=640x360:rate=25",
+                "-vf", "boxblur=12:2:enable='lt(mod(t,2),1.6)'", "-c:v", "libx264", "-pix_fmt", "yuv420p"
+            }, token);
         }
 
         /// <summary>
@@ -313,6 +395,27 @@ namespace Test.Shared
         #endregion
 
         #region Private-Methods
+
+        private static bool DetectTesseract()
+        {
+            return new TesseractRunner().GetVersionAsync().GetAwaiter().GetResult() != null;
+        }
+
+        private static string TextSource(string text)
+        {
+            string path = Path.Combine(Root, "fixtures", "source-" + text.Replace(' ', '-') + ".pgm");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (!File.Exists(path)) ImageBuilder.WriteText(path, text, 800, 300, 8);
+            return path;
+        }
+
+        private static string WriteFixtureText(string name, string text)
+        {
+            string path = Path.Combine(Root, "fixtures", name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text);
+            return path;
+        }
 
         private static async Task<string> FixtureAsync(string name, string[] inputArgs, CancellationToken token)
         {

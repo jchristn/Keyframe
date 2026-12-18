@@ -755,7 +755,9 @@
       "audioInputHelp": "チャットで音声を受け付けるため、リスニングエンドポイントとして使用でき、シーンの音声も聞くことができます。",
       "transcription": "文字起こし",
       "transcriptionHelp": "音声をテキストに変換します。",
-      "noAudioInputHelp": "このプロバイダーは音声入力を受け付けないため、リスニングエンドポイントにはできません。"
+      "noAudioInputHelp": "このプロバイダーは音声入力を受け付けないため、リスニングエンドポイントにはできません。",
+      "diarization": "話者をラベル付けする",
+      "diarizationHelp": "文字起こしで話者をラベル付けできます。"
     }
   },
   "requestHistory": {
@@ -1084,7 +1086,9 @@
           "MaxOutputTokens": "最大出力トークン数",
           "Active": "有効",
           "MaxInlineMediaBytes": "1 回の呼び出しの最大インラインメディア",
-          "MaxListenSeconds": "リスニング上限 (秒)"
+          "MaxListenSeconds": "リスニング上限 (秒)",
+          "MaxAudioSeconds": "話者ラベル付きリクエストあたりの最大音声長 (秒)",
+          "MaxUploadBytes": "話者ラベル付きリクエストあたりの最大アップロード (バイト)"
         },
         "DefaultListening": "既定のリスニングエンドポイント",
         "HealthProbeIntervalMs": "ヘルスチェックの間隔 (ms)",
@@ -1115,7 +1119,12 @@
         "MeasureMinSilenceMs": "最小無音長 (ms)",
         "ClippingTruePeakDbtp": "クリッピングのトゥルーピーク (dBTP)",
         "ClippingMinPeaksPerMinute": "1 分あたりのクリッピングピーク数",
-        "MonoMaxSideDb": "モノラルのしきい値 (dB)"
+        "MonoMaxSideDb": "モノラルのしきい値 (dB)",
+        "TesseractPath": "tesseract のパス",
+        "OcrLanguage": "既定の OCR 言語",
+        "OcrTimeoutMs": "画像ごとの OCR タイムアウト",
+        "MaxParallelOcr": "OCR の最大並列プロセス数",
+        "OcrMaxEdge": "OCR の最大辺 (ピクセル)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "最大同時ジョブ数",
@@ -1171,6 +1180,10 @@
       "measure": {
         "title": "測定のしきい値",
         "help": "測定の無音、クリッピング、モノラルの判定に使うしきい値。"
+      },
+      "ocr": {
+        "title": "文字認識 (OCR)",
+        "help": "tesseract で画像と動画の文字を読み取ります。"
       }
     }
   },
@@ -1204,7 +1217,9 @@
       "swagger": "Swagger UI",
       "whoami": "Who am I",
       "dashboard": "このダッシュボード"
-    }
+    },
+    "ocr": "文字認識 (OCR)",
+    "ocrMissingHelp": "サーバーに tesseract をインストールするか、設定で Media.TesseractPath を指定してください。必要なのは OCR だけです。"
   },
   "notFound": {
     "title": "ページが見つかりません",
@@ -1264,7 +1279,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "解決",
@@ -1281,7 +1297,11 @@
       "Measure": "測定",
       "SectionDetection": "セクション検出",
       "ListenExtraction": "リスニング音声",
-      "Sections": "セクション"
+      "Sections": "セクション",
+      "ImageMetadata": "画像メタデータ",
+      "Ocr": "文字認識",
+      "Subtitles": "字幕",
+      "FrameSelection": "フレーム選択"
     },
     "progressStage": {
       "Queued": "キュー待ち",
@@ -1301,7 +1321,10 @@
       "SectionDetection": "セクションを検出中",
       "Listen": "リスニング音声を準備中",
       "ListenExtraction": "リスニング音声を準備中",
-      "Sections": "セクションを分析中"
+      "Sections": "セクションを分析中",
+      "Ocr": "文字を認識しています",
+      "Subtitles": "字幕を抽出しています",
+      "FrameSelection": "フレームを選択しています"
     },
     "purpose": {
       "Summarize": "要約",
@@ -1786,5 +1809,64 @@
     "results": "セクションの結果",
     "fields": "セクションのフィールド",
     "transcript": "このセクション中の文字起こし"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "文字認識",
+      "enable": "文字を認識する (OCR)",
+      "help": "モデルではなく Tesseract で文字を読み取ります。各言語をサーバーにインストールしておく必要があります。",
+      "languages": "言語",
+      "languagesHelp": "eng, deu のようにカンマで区切った Tesseract コード。空欄の場合はサーバーの既定値を使います。",
+      "languagesInvalid": "eng や chi_sim のようなコードを 8 個まで指定してください。",
+      "interval": "サンプル間隔 (ms)",
+      "maxFrames": "最大フレーム数",
+      "context": "文字をモデルに渡す",
+      "none": "文字は認識されませんでした。",
+      "tab": "文字"
+    },
+    "columns": {
+      "time": "時間",
+      "position": "位置",
+      "text": "文字",
+      "confidence": "信頼度"
+    },
+    "subtitles": {
+      "enable": "埋め込み字幕を抽出する",
+      "tab": "字幕",
+      "none": "この動画には字幕トラックがありません。",
+      "imageBased": "画像ベースのトラック: 一覧に表示しますが、抽出しません。",
+      "notExtracted": "このトラックは抽出できませんでした。",
+      "default": "既定",
+      "forced": "強制",
+      "asTranscript": "適切な字幕トラックがあれば文字起こしとして使う"
+    },
+    "speakers": {
+      "enable": "話者をラベル付けする",
+      "help": "Polyvox など、話者ラベルに対応した文字起こしエンドポイントが必要です。",
+      "chunk": "音声は分割して送信されました。話者ラベルは同じ部分の中でのみ比較できます。"
+    },
+    "source": {
+      "SpeechToText": "ソース: 音声認識",
+      "SubtitleTrack": "ソース: 埋め込み字幕トラック"
+    },
+    "frames": {
+      "quality": "鮮明で重複のないフレームを選ぶ",
+      "help": "追加の候補フレームを評価し、ぼけ、露出不良、重複のあるものを除きます。時間が長くかかります。"
+    },
+    "chapters": "チャプター",
+    "subtitleTracks": "字幕トラック",
+    "metadata": {
+      "heading": "画像メタデータ",
+      "captureTime": "撮影日時",
+      "location": "場所",
+      "camera": "カメラ",
+      "lens": "レンズ",
+      "orientation": "向き",
+      "title": "タイトル",
+      "caption": "説明",
+      "keywords": "キーワード",
+      "creator": "作成者",
+      "copyright": "著作権"
+    }
   }
 }

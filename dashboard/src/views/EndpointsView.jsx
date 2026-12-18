@@ -18,7 +18,8 @@ const CAPABILITIES = [
   { id: 'images', flag: 'SupportsImages', icon: 'image', kind: 'Completion' },
   { id: 'structuredOutput', flag: 'SupportsStructuredOutput', icon: 'braces', kind: 'Completion' },
   { id: 'audioInput', flag: 'SupportsAudioInput', icon: 'headphones', kind: 'Completion' },
-  { id: 'transcription', flag: 'SupportsTranscription', icon: 'mic', kind: 'Transcription' }
+  { id: 'transcription', flag: 'SupportsTranscription', icon: 'mic', kind: 'Transcription' },
+  { id: 'diarization', flag: 'SupportsDiarization', icon: 'mic', kind: 'Transcription' }
 ];
 
 /** Capabilities that apply to an endpoint of its kind (a transcription endpoint never takes images). */

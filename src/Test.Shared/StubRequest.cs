@@ -19,5 +19,10 @@ namespace Test.Shared
         /// Body as UTF-8 text.
         /// </summary>
         public string Body { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Authorization header.
+        /// </summary>
+        public string? Authorization { get; set; } = null;
     }
 }

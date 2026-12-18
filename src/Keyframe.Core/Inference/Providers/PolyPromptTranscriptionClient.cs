@@ -90,6 +90,33 @@ namespace Keyframe.Core.Inference.Providers
             }
         }
 
+        /// <inheritdoc />
+        public bool SupportsDiarization
+        {
+            get
+            {
+                return false;
+            }
+        }
+
+        /// <inheritdoc />
+        public int? MaxAudioSeconds
+        {
+            get
+            {
+                return null;
+            }
+        }
+
+        /// <inheritdoc />
+        public long? MaxUploadBytes
+        {
+            get
+            {
+                return null;
+            }
+        }
+
         #endregion
 
         #region Private-Members

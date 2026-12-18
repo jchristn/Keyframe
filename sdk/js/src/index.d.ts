@@ -1,4 +1,4 @@
-// Type definitions for keyframe-sdk 0.1.0. Wire models use the server's PascalCase JSON names.
+// Type definitions for keyframe-sdk 0.2.0. Wire models use the server's PascalCase JSON names.
 
 export declare const VERSION: string;
 export declare const DEFAULT_BASE_URL: string;
@@ -22,7 +22,13 @@ export type ListenClipScope = 'Recording' | 'Section' | 'Scene';
 export type EndpointKind = 'Completion' | 'Transcription';
 export type ProviderType =
   | 'Mock' | 'Ollama' | 'OllamaCloud' | 'OpenAi' | 'OpenAiCompatible' | 'AzureOpenAi'
-  | 'Anthropic' | 'Gemini' | 'VertexAi' | 'Bedrock' | 'XAi' | 'Cohere';
+  | 'Anthropic' | 'Gemini' | 'VertexAi' | 'Bedrock' | 'XAi' | 'Cohere' | 'Polyvox';
+export type FrameSelectionMode = 'Even' | 'Quality';
+/** Where a transcript came from. */
+export type TranscriptSource = 'SpeechToText' | 'SubtitleTrack';
+/** Where speaker labels are comparable: the whole recording, or one uploaded part. */
+export type SpeakerScope = 'Recording' | 'Chunk';
+export type SubtitleSkipReason = 'ImageBased' | 'UnsupportedCodec' | 'ExtractionFailed';
 export type SegmentOutput = 'Video' | 'Audio' | 'Frame';
 export type SegmentResponseFormat = 'Binary' | 'Json';
 export type AnalyticsBucketSize = 'minute' | 'hour' | 'day';
@@ -53,7 +59,23 @@ export interface FieldSpec {
   Schema?: string | null;
 }
 export interface ExtractSpec { Enable?: boolean; Mode?: ExtractMode; Fields?: FieldSpec[]; }
-export interface FunctionsSpec { Summarize?: SummarizeSpec; Extract?: ExtractSpec; }
+/** Give recognized text to the models as evidence for Summarize and Extract. */
+export interface OcrContextSpec { /** Default false. Requires Ocr.Enable. */ Enable?: boolean; }
+/** Text recognition with Tesseract, not a model. Images and video only. */
+export interface OcrSpec {
+  /** Default false. */
+  Enable?: boolean;
+  /** Tesseract codes such as "eng" or "chi_sim", at most 8. Empty uses Media.OcrLanguage. */
+  Languages?: string[];
+  /** Lowest word confidence kept. Default 50, 0 to 100. */
+  MinConfidence?: number;
+  /** Video only. Default 1000, 100 to 600000. */
+  SampleIntervalMs?: number;
+  /** Video only; the interval widens to stay within it. Default 300, 1 to 5000. */
+  MaxFrames?: number;
+  Context?: OcrContextSpec;
+}
+export interface FunctionsSpec { Summarize?: SummarizeSpec; Extract?: ExtractSpec; Ocr?: OcrSpec; }
 export interface SceneDetectionSpec { Threshold?: number; MinSceneMs?: number; MaxSceneMs?: number; MaxScenes?: number; }
 /**
  * Quality of the audio sent to a listening model. Each null or omitted member uses its Media.Listen* server default.
@@ -111,8 +133,22 @@ export interface SectionDetectionSpec {
 }
 /** Split the recording at silences and run Summarize and Extract on each section. */
 export interface SectionsSpec { /** Default false. */ Enable?: boolean; Detection?: SectionDetectionSpec; Summarize?: SummarizeSpec; Extract?: ExtractSpec; }
-export interface TranscribeSpec { Enable?: boolean; Endpoint?: string | null; Model?: string | null; Language?: string | null; Prompt?: string | null; }
-export interface VideoFunctionsSpec extends FunctionsSpec { Scenes?: ScenesSpec; Transcribe?: TranscribeSpec; }
+export interface SubtitleTranscriptSpec { /** Default false. Use a suitable embedded subtitle track instead of speech-to-text. */ Enable?: boolean; }
+export interface DiarizeSpec { /** Default false. Label speakers, when the endpoint supports it. */ Enable?: boolean; }
+/** Extract embedded text subtitle tracks. */
+export interface SubtitlesSpec { /** Default false. */ Enable?: boolean; }
+/** How frames are chosen for the models. */
+export interface FrameSelectionSpec {
+  /** Even (default), or Quality to keep sharp, well-exposed, distinct frames. Quality may return fewer frames than asked. */
+  Mode?: FrameSelectionMode;
+  /** Quality only. Default 5, 2 to 20. */
+  CandidatesPerFrame?: number;
+}
+export interface TranscribeSpec {
+  Enable?: boolean; Endpoint?: string | null; Model?: string | null; Language?: string | null; Prompt?: string | null;
+  Subtitles?: SubtitleTranscriptSpec; Diarize?: DiarizeSpec;
+}
+export interface VideoFunctionsSpec extends FunctionsSpec { Scenes?: ScenesSpec; Transcribe?: TranscribeSpec; Subtitles?: SubtitlesSpec; }
 /**
  * Defaults: Transcribe, Summarize, and Measure on; Extract and Sections off. Summarize, Extract, and section functions
  * need Transcribe or Listen.Enable.
@@ -135,6 +171,7 @@ export interface VideoAnalysisRequest {
   SampleFrames?: number;
   IncludeKeyframeData?: boolean;
   IncludeProperties?: boolean;
+  FrameSelection?: FrameSelectionSpec;
   Functions: VideoFunctionsSpec;
 }
 export interface AudioAnalysisRequest {
@@ -205,11 +242,34 @@ export interface AnalyticsDeleteFilter {
 // Responses
 
 export interface ApiErrorResponse { Error: ApiErrorCode; StatusCode: number; Message: string; Details: string[]; RequestId: string | null; }
+export interface ChapterInfo { Index: number; Title: string | null; StartMs: number; EndMs: number; }
+export interface SubtitleTrackInfo {
+  /** Position among the subtitle tracks. */
+  Index: number;
+  StreamIndex: number; Codec: string | null; Language: string | null; Title: string | null; Default: boolean; Forced: boolean;
+  /** False for image-based tracks such as PGS and VobSub, which are listed but not extracted. */
+  TextBased: boolean;
+}
+/** Where a photo was taken. Sensitive: it is returned to the caller and never logged or kept in request history. */
+export interface GpsInfo { Latitude: number; Longitude: number; AltitudeMeters: number | null; }
+export interface ImageMetadata {
+  /** Local date and time, with the offset when the camera stored one. */
+  CaptureTime: string | null;
+  CaptureOffset: string | null; Gps: GpsInfo | null; CameraMake: string | null; CameraModel: string | null;
+  LensMake: string | null; LensModel: string | null; Orientation: number | null; Title: string | null; Caption: string | null;
+  Keywords: string[]; Creator: string | null; Copyright: string | null;
+  /** A size-limited set of raw tags. Location tags are left out. */
+  Tags: Record<string, string>;
+  TagsTruncated: boolean; Warnings: string[];
+}
 export interface MediaProperties {
   MediaKind: MediaKind; ContentType: string | null; Format: string | null; SizeBytes: number; Sha256: string | null;
   Width: number | null; Height: number | null; DurationMs: number | null; FrameRate: number | null; BitRate: number | null;
   VideoCodec: string | null; HasAudio: boolean; AudioCodec: string | null; AudioChannels: number | null;
   AudioSampleRate: number | null; Tags: Record<string, string>;
+  Chapters: ChapterInfo[]; SubtitleTracks: SubtitleTrackInfo[];
+  /** EXIF, IPTC, and XMP (images only). Null when the image carries none. */
+  Metadata: ImageMetadata | null;
 }
 export interface FieldResult { Key: string; Type: FieldType; Value: unknown; Valid: boolean; RawValue: string | null; Error: string | null; Warnings: string[]; }
 export interface StageTiming { Name: string; StartUtc: string; DurationMs: number; Success: boolean; }
@@ -241,14 +301,28 @@ export interface AnalysisResponse {
   Results: Record<string, unknown>;
   Fields: FieldResult[]; Telemetry: AnalysisTelemetry; Warnings: string[]; Errors: string[];
 }
-export type ImageAnalysisResponse = AnalysisResponse;
+/** Pixels from the top left of the upright picture. */
+export interface OcrBox { X: number; Y: number; Width: number; Height: number; }
+export interface OcrLine { Text: string; Confidence: number; Box: OcrBox; }
+export interface OcrResult {
+  Engine: string | null; Languages: string[]; Width: number; Height: number; Text: string; Confidence: number | null; Lines: OcrLine[];
+}
+export interface VideoOcrEntry { StartMs: number; EndMs: number; Text: string; Confidence: number | null; Lines: OcrLine[]; }
+export interface VideoOcrResult {
+  Engine: string | null; Languages: string[]; Width: number; Height: number; FramesSampled: number; SampleIntervalMs: number; Entries: VideoOcrEntry[];
+}
+export interface ImageAnalysisResponse extends AnalysisResponse { Ocr?: OcrResult | null; }
 export interface KeyframeInfo { TimestampMs: number; Sha256: string | null; Width: number | null; Height: number | null; Data: string | null; }
 export interface SceneResult {
   Index: number; StartMs: number; EndMs: number; DurationMs: number; Keyframes: KeyframeInfo[];
   TranscriptText: string | null; Results: Record<string, unknown>; Fields: FieldResult[]; Errors: string[];
 }
-export interface TranscriptSegmentResult { StartMs: number; EndMs: number; Text: string; }
-export interface TranscriptResult { Language: string | null; Text: string; Segments: TranscriptSegmentResult[]; }
+export interface TranscriptSegmentResult { StartMs: number; EndMs: number; Text: string; /** A label such as "SPEAKER_00", or null. */ Speaker: string | null; }
+export interface TranscriptResult {
+  Language: string | null; Text: string; Segments: TranscriptSegmentResult[];
+  Source: TranscriptSource; SubtitleTrack: SubtitleTrackInfo | null; SpeakerScope: SpeakerScope | null;
+}
+export interface SubtitleTrackResult { Track: SubtitleTrackInfo; Extracted: boolean; Reason: SubtitleSkipReason | null; Segments: TranscriptSegmentResult[]; }
 /** One audio clip rendered and sent to a listening model. */
 export interface ListenClip {
   Scope: ListenClipScope;
@@ -295,6 +369,10 @@ export interface VideoAnalysisResponse extends AnalysisResponse {
   Transcript: TranscriptResult | null; Scenes: SceneResult[];
   /** Whether scene calls heard the scene audio; present whenever scenes are enabled. */
   Listening?: ListeningInfo | null;
+  /** Present when Functions.Ocr.Enable is true and recognition succeeded. */
+  Ocr?: VideoOcrResult | null;
+  /** Present when Functions.Subtitles.Enable is true. */
+  Subtitles?: SubtitleTrackResult[] | null;
 }
 export interface AudioAnalysisResponse extends AnalysisResponse {
   Transcript: TranscriptResult | null;
@@ -358,13 +436,15 @@ export interface SegmentBinaryResult {
 export interface EnumerationResult<T> { Items: T[]; PageNumber: number; PageSize: number; TotalCount: number; TotalPages: number; }
 export interface HealthResponse {
   Status: string; Product: string; Version: string; StartedUtc: string; UptimeSeconds: number; FfmpegAvailable: boolean;
-  FfmpegVersion: string | null; Database: string; ActiveJobs: number; QueuedJobs: number; Endpoints: Record<string, boolean>;
+  FfmpegVersion: string | null; /** Null when tesseract is not installed. */ OcrVersion: string | null; Database: string; ActiveJobs: number; QueuedJobs: number; Endpoints: Record<string, boolean>;
 }
 export interface WhoAmIResponse { IsAuthenticated: boolean; IsAdmin: boolean; PrincipalName: string | null; AuthenticationRequired: boolean; Version: string; }
 export interface EndpointResponse {
   Name: string; Provider: ProviderType; Kind: EndpointKind; Endpoint: string | null; ApiKeySet: boolean; ApiKeyLast4: string | null;
   Model: string | null; MaxConcurrentRequests: number; TimeoutMs: number; Active: boolean; IsDefault: boolean;
   ProviderAvailable: boolean; SupportsImages: boolean; SupportsStructuredOutput: boolean; SupportsTranscription: boolean;
+  /** Whether the provider can label speakers in transcripts. */
+  SupportsDiarization: boolean;
   /** Whether the provider accepts audio input on chat, so the endpoint can be a listening endpoint (Gemini, OpenAiCompatible, Mock). */
   SupportsAudioInput: boolean; Healthy: boolean; HealthMessage: string | null; LastCheckedUtc: string | null;
 }
@@ -461,6 +541,10 @@ export interface EndpointSettings {
   MaxInlineMediaBytes: number;
   /** Listen budget in seconds for this endpoint. Null uses Media.MaxListenSeconds. 10 to 7200. */
   MaxListenSeconds: number | null;
+  /** Longest audio per diarized request, in seconds. Null uses the provider's limit. 1 to 86400. */
+  MaxAudioSeconds: number | null;
+  /** Largest upload per diarized request, in bytes. Null uses the provider's limit. 1048576 to 107374182400. */
+  MaxUploadBytes: number | null;
   Active: boolean;
 }
 export interface InferenceSettings {
@@ -498,6 +582,16 @@ export interface MediaSettings {
   ClippingMinPeaksPerMinute: number;
   /** EffectivelyMono threshold on StereoWidthDb. Default -40, -120 to 0. */
   MonoMaxSideDb: number;
+  /** Default "tesseract". */
+  TesseractPath: string;
+  /** Default "eng"; join several with "+". */
+  OcrLanguage: string;
+  /** Per image or frame. Default 60000, 1000 to 3600000. */
+  OcrTimeoutMs: number;
+  /** Default 4, 1 to 64. */
+  MaxParallelOcr: number;
+  /** Default 4096, 256 to 16384. */
+  OcrMaxEdge: number;
 }
 export interface JobSettings { MaxConcurrentJobs: number; MaxQueuedJobs: number; RetentionDays: number; MaxWaitTimeoutMs: number; }
 export interface RequestHistorySettings { Enable: boolean; MaxRequestBodyBytes: number; MaxResponseBodyBytes: number; RetentionDays: number; }

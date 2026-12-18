@@ -63,6 +63,11 @@ namespace Keyframe.Core.Enums
         /// <summary>
         /// Cohere.
         /// </summary>
-        Cohere
+        Cohere,
+
+        /// <summary>
+        /// Polyvox speech server (transcription with optional speaker labels).
+        /// </summary>
+        Polyvox
     }
 }

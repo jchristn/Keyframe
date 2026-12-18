@@ -350,7 +350,8 @@ namespace Keyframe.Server
         {
             string section = path.Split('.')[0];
             bool restart = _RestartSections.Contains(section, StringComparer.Ordinal)
-                || path == "Media.TempDirectory" || path == "Media.FfmpegPath" || path == "Media.FfprobePath";
+                || path == "Media.TempDirectory" || path == "Media.FfmpegPath" || path == "Media.FfprobePath"
+                || path == "Media.TesseractPath";
             if (path.StartsWith("Logging.", StringComparison.Ordinal) && path != "Logging.LogDirectory" && path != "Logging.LogFilename") restart = true;
 
             SettingsFieldMetadata meta = new SettingsFieldMetadata

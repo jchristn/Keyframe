@@ -10,7 +10,7 @@ export function makeAuth(overrides = {}) {
     isAuthenticated: true,
     isLoading: false,
     isAdmin: true,
-    principal: { IsAuthenticated: true, IsAdmin: true, PrincipalName: 'admin', AuthenticationRequired: true, Version: '0.1.0' },
+    principal: { IsAuthenticated: true, IsAdmin: true, PrincipalName: 'admin', AuthenticationRequired: true, Version: '0.2.0' },
     serverUrl: 'http://127.0.0.1:8700',
     apiClient: null,
     restoreError: null,

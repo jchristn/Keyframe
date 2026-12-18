@@ -371,10 +371,92 @@ namespace Keyframe.Core.Settings
             }
         }
 
+        /// <summary>
+        /// Path or command name for tesseract, the OCR engine. Default "tesseract".
+        /// </summary>
+        public string TesseractPath
+        {
+            get
+            {
+                return _TesseractPath;
+            }
+            set
+            {
+                if (String.IsNullOrWhiteSpace(value)) throw new ArgumentNullException(nameof(TesseractPath));
+                _TesseractPath = value;
+            }
+        }
+
+        /// <summary>
+        /// Tesseract language used when a request names none. Join several with "+". Default "eng".
+        /// </summary>
+        public string OcrLanguage
+        {
+            get
+            {
+                return _OcrLanguage;
+            }
+            set
+            {
+                if (String.IsNullOrWhiteSpace(value)) throw new ArgumentNullException(nameof(OcrLanguage));
+                _OcrLanguage = value;
+            }
+        }
+
+        /// <summary>
+        /// Timeout for recognizing one image or frame, in milliseconds. Default 60000. Minimum 1000, maximum 3600000.
+        /// </summary>
+        public int OcrTimeoutMs
+        {
+            get
+            {
+                return _OcrTimeoutMs;
+            }
+            set
+            {
+                _OcrTimeoutMs = Math.Clamp(value, 1000, 3600000);
+            }
+        }
+
+        /// <summary>
+        /// Maximum tesseract processes per request. Each uses one thread. Default 4. Minimum 1, maximum 64.
+        /// </summary>
+        public int MaxParallelOcr
+        {
+            get
+            {
+                return _MaxParallelOcr;
+            }
+            set
+            {
+                _MaxParallelOcr = Math.Clamp(value, 1, 64);
+            }
+        }
+
+        /// <summary>
+        /// Longest edge in pixels of images and frames given to OCR. Default 4096. Minimum 256, maximum 16384.
+        /// </summary>
+        public int OcrMaxEdge
+        {
+            get
+            {
+                return _OcrMaxEdge;
+            }
+            set
+            {
+                _OcrMaxEdge = Math.Clamp(value, 256, 16384);
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
+        private string _TesseractPath = "tesseract";
+        private string _OcrLanguage = "eng";
+        private int _OcrTimeoutMs = 60000;
+        private int _MaxParallelOcr = 4;
+        private int _OcrMaxEdge = 4096;
         private string _TempDirectory = "temp";
         private string _FfmpegPath = "ffmpeg";
         private string _FfprobePath = "ffprobe";

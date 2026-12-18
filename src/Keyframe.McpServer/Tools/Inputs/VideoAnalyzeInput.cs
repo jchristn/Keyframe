@@ -66,5 +66,20 @@ namespace Keyframe.McpServer.Tools.Inputs
         /// Wait timeout in milliseconds. Default 120000.
         /// </summary>
         public int? WaitTimeoutMs { get; set; } = null;
+
+        /// <summary>
+        /// Text recognition options.
+        /// </summary>
+        public OcrSpec? Ocr { get; set; } = null;
+
+        /// <summary>
+        /// Subtitle extraction options.
+        /// </summary>
+        public SubtitlesSpec? Subtitles { get; set; } = null;
+
+        /// <summary>
+        /// Frame selection options.
+        /// </summary>
+        public FrameSelectionSpec? FrameSelection { get; set; } = null;
     }
 }

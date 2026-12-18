@@ -1,6 +1,6 @@
 # Keyframe MCP API
 
-Version 0.1.0 (ALPHA).
+Version 0.2.0 (ALPHA).
 
 `Keyframe.McpServer` exposes Keyframe to agents over the Model Context Protocol. It is a separate process built on Voltaic 2.4 and holds no analysis logic: every tool calls the Keyframe REST server through `Keyframe.Sdk`, so a tool behaves exactly like the REST route behind it, with the same validation, limits, and errors. [REST_API.md](REST_API.md) is the reference for the shapes the tools return.
 
@@ -75,7 +75,7 @@ Media goes in by `Url` whenever possible. Base64 `Data` works, but it inflates p
 
 ### keyframe_health
 
-Server health: version, uptime, ffmpeg availability, database, job counts, and endpoint health. No arguments. Returns `HealthResponse`. Call it first to confirm the server is reachable.
+Server health: version, uptime, ffmpeg and Tesseract availability, database, job counts, and endpoint health. No arguments. Returns `HealthResponse`. Call it first to confirm the server is reachable.
 
 ### keyframe_probe
 
@@ -86,7 +86,7 @@ Deterministic media properties from ffprobe. No model calls.
 | `Url` | string | one of | Public HTTP or HTTPS URL |
 | `Data` | string | one of | Base64 bytes |
 
-Returns `MediaProperties` (kind, content type, size, hash, dimensions, duration, frame rate, codecs, audio, tags).
+Returns `MediaProperties` (kind, content type, size, hash, dimensions, duration, frame rate, codecs, audio, tags, chapters, subtitle tracks, and EXIF, IPTC, and XMP metadata for images, which can include GPS coordinates).
 
 ### keyframe_image_analyze
 
@@ -99,9 +99,10 @@ Summarizes an image and extracts typed fields. Synchronous.
 | `Summarize` | object | no | `Enable`, `Key` (default `Summary`), `MaxWords` (5 to 2000), `Style` (`Paragraph`, `Bullets`, `Caption`), `Instructions` |
 | `Fields` | array | no | Each `{ "Key", "Type", "Prompt" }` plus optional `Options` (required for `Enum`), `Minimum`, `Maximum`, `MaxLength`, `MaxItems`, `Required` |
 | `Mode` | string | no | `Combined` (default) or `PerField` |
+| `Ocr` | object | no | `Enable`, `Languages`, `MinConfidence`, `Context` (`{ "Enable" }`, gives the text to the model as data). Reads text with Tesseract, no model call |
 | `Model` | object | no | `{ "Endpoint": "<name from keyframe_endpoints_list>", "Name": "<model override>" }` |
 
-Field types are `Boolean`, `String`, `Integer`, `Number`, `Enum`, `StringList`, and `Object`. Supplying `Fields` turns extraction on. With neither `Summarize` nor `Fields`, the tool produces a default summary.
+Field types are `Boolean`, `String`, `Integer`, `Number`, `Enum`, `StringList`, and `Object`. Supplying `Fields` turns extraction on. With none of `Summarize`, `Fields`, and `Ocr`, the tool produces a default summary.
 
 ```json
 {
@@ -127,12 +128,15 @@ Analyzes a video. By default it queues a job and returns `JobResponse`; poll `ke
 | `Video` | object | yes | `Url` or `Data`, as above |
 | `Context`, `Summarize`, `Fields`, `Mode`, `Model` | | no | Whole-video functions, as in `keyframe_image_analyze` |
 | `Scenes` | object | no | `Enable`, `FramesPerScene` (1 to 10), `Summarize`, `Extract` (`{ "Enable", "Fields" }`), `Detection` (`Threshold`, `MinSceneMs`, `MaxSceneMs`, `MaxScenes`), `Audio` (`{ "Enable", "Rendition" }`, see below) |
-| `Transcribe` | object | no | `Enable`, `Language` (ISO 639-1; omit to detect) |
+| `Transcribe` | object | no | `Enable`, `Language` (ISO 639-1; omit to detect), `Subtitles` (`{ "Enable" }`, use an embedded track when one suits), `Diarize` (`{ "Enable" }`, label speakers when the endpoint can) |
+| `Ocr` | object | no | As in `keyframe_image_analyze`, plus `SampleIntervalMs` and `MaxFrames`. Returns timed on-screen text |
+| `Subtitles` | object | no | `Enable`. Extract embedded text subtitle tracks |
+| `FrameSelection` | object | no | `Mode` (`Even` or `Quality`), `CandidatesPerFrame` (2 to 20) |
 | `TextModel` | object | no | Text-only endpoint for the whole-video summary and fields, computed from scene results and transcript |
 | `Wait` | boolean | no | Default false |
 | `WaitTimeoutMs` | integer | no | Default 120000, capped by the server |
 
-When `Scenes` and `Transcribe` are both off and neither `Summarize` nor `Fields` is given, the tool produces a default whole-video summary.
+When `Scenes`, `Transcribe`, `Ocr`, and `Subtitles` are all off and neither `Summarize` nor `Fields` is given, the tool produces a default whole-video summary.
 
 `Scenes.Audio` is on by default: each scene's Summarize and Extract calls also hear that scene's audio when the vision endpoint accepts audio (`Gemini` or `OpenAiCompatible`). `Scenes.Audio.Rendition` takes `Format` (`Mp3`, `Wav`, or `Flac`; `OpenAiCompatible` endpoints accept only `Mp3` and `Wav`), `SampleRate` (8000 to 48000), `Channels` (1 or 2), and `BitrateKbps` (16 to 320, `Mp3` only); omitted members use the server defaults (mono mp3, 16 kHz, 64 kbps). Scene audio is never an error. When the vision endpoint cannot take audio, is unhealthy, or the video has no audio track, scenes use frames and transcript, and the result's `Listening` says why (`Mode` `None` with a `Reason`). The default Ollama vision endpoints cannot take audio, so set `Model` to an audio-capable vision endpoint to hear scenes. Send `"Audio": { "Enable": false }` to turn it off.
 
@@ -160,7 +164,7 @@ Analyzes an audio file (mp3, wav, flac, m4a or aac, ogg or opus, webm audio) or 
 | `Listen` | object | no | Listening, on by default. `Enable` (default true; false gives transcript-only analysis), `Model` (`{ "Endpoint", "Name" }` of an endpoint with `SupportsAudioInput`; default `Inference.DefaultListening`), `Rendition` (`Format` `Mp3`, `Wav`, or `Flac`; `SampleRate` 8000 to 48000; `Channels` 1 or 2; `BitrateKbps` 16 to 320, `Mp3` only; omitted members use mono mp3, 16 kHz, 64 kbps), `SampleClips` (excerpts heard when the recording is too long to hear whole, 1 to 32, default 4), `ClipSeconds` (seconds per excerpt, 5 to 300, default 30) |
 | `Measure` | object | no | `Enable` (default true). Loudness, levels, silence, and stereo width measured with ffmpeg; no model calls |
 | `Sections` | object | no | `Enable` (default false), `Detection` (`SilenceDb` -90 to -10, default -40; `MinSilenceMs` 100 to 30000, default 1500; `MinSectionMs` 0 to 600000, default 20000; `MaxSectionMs` 10000 to 3600000, default 600000; `MaxSections` 1 to 1000, default 100), `Summarize`, `Extract` (`{ "Enable", "Fields" }`). Splits the recording at silences and summarizes or extracts per section. With `TextModel` set, the whole-recording results are reduced from the sections |
-| `Transcribe` | object | no | `Enable` (default true), `Language` (ISO 639-1; omit to detect), `Prompt` (vocabulary hints). `Summarize` and `Fields` need `Transcribe` or `Listen` |
+| `Transcribe` | object | no | `Enable` (default true), `Language` (ISO 639-1; omit to detect), `Prompt` (vocabulary hints), `Subtitles`, `Diarize` (as for video). `Summarize` and `Fields` need `Transcribe` or `Listen` |
 | `TranscriptionModel` | object | no | `{ "Endpoint", "Name" }` of a transcription endpoint. Default `Inference.DefaultTranscription` |
 | `TextModel` | object | no | Text endpoint for the summary and fields when the analysis does not listen, and for reducing section results. Default `Inference.DefaultText` |
 | `Wait` | boolean | no | Default false |

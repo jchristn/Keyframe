@@ -182,6 +182,8 @@ The Prometheus exporter rewrites instrument names: dots become underscores, seco
 | `keyframe.model.tokens` | `keyframe_model_tokens_total` | Counter | `provider`, `kind` | Tokens reported by the provider. |
 | `keyframe.ffmpeg.invocations` | `keyframe_ffmpeg_invocations_total` | Counter | `operation`, `outcome` | ffmpeg and ffprobe invocations. |
 | `keyframe.ffmpeg.duration` | `keyframe_ffmpeg_duration_seconds_bucket/_sum/_count` | Histogram | `operation` | ffmpeg and ffprobe process duration. |
+| `keyframe.ocr.invocations` | `keyframe_ocr_invocations_total` | Counter | `operation`, `outcome` | Tesseract processes. |
+| `keyframe.ocr.duration` | `keyframe_ocr_duration_seconds_bucket/_sum/_count` | Histogram | `operation` | Tesseract process duration. One process reads one image or frame. |
 | `keyframe.jobs.total` | `keyframe_jobs_total` | Counter | `outcome` | Video and audio jobs finished. |
 | `keyframe.jobs.active` | `keyframe_jobs_active` | Gauge | none | Jobs running now. |
 | `keyframe.jobs.queued` | `keyframe_jobs_queued` | Gauge | none | Jobs waiting for a slot. |
@@ -207,19 +209,22 @@ Every label has a small, fixed set of values. No ids, paths, prompts, or user in
 | --- | --- |
 | `media_kind` | `image`, `video`, `audio` |
 | `outcome` (analysis) | `success`, `partial` (completed, but a field failed validation), `failure` |
-| `stage` | `resolve`, `probe`, `normalize`, `scenedetection`, `frameextraction`, `measure`, `audioextraction`, `sectiondetection`, `listenextraction`, `transcribe`, `scenes`, `sections`, `summarize`, `extract` |
+| `stage` | `resolve`, `probe`, `normalize`, `scenedetection`, `frameextraction`, `measure`, `audioextraction`, `sectiondetection`, `listenextraction`, `transcribe`, `scenes`, `sections`, `summarize`, `extract`, `imagemetadata`, `ocr`, `subtitles`, `frameselection` |
 | `purpose` | `summarize`, `extract`, `scenesummarize`, `sceneextract`, `sectionsummarize`, `sectionextract`, `transcribe` |
-| `provider` | Lowercased provider type: `mock`, `ollama`, `ollamacloud`, `openai`, `openaicompatible`, `azureopenai`, `anthropic`, `gemini`, `vertexai`, `bedrock`, `xai`, `cohere` |
+| `provider` | Lowercased provider type: `mock`, `ollama`, `ollamacloud`, `openai`, `openaicompatible`, `azureopenai`, `anthropic`, `gemini`, `vertexai`, `bedrock`, `xai`, `cohere`, `polyvox` |
 | `outcome` (model call) | `success`, `failure` |
 | `kind` | `prompt`, `completion` |
-| `operation` | `version`, `probe`, `normalize`, `scene_detect`, `frame_extract`, `audio_extract`, `audio_measure` (measurements: one pass, plus a mid/side pass for stereo), `section_detect` (silence detection for sections), `listen_extract` (one per listening clip rendered), `segment_video`, `segment_audio`, `segment_frame` |
-| `outcome` (ffmpeg) | `success`, `failure`, `timeout`, `canceled`, `unavailable` |
+| `operation` | `version`, `probe`, `normalize`, `scene_detect`, `frame_extract`, `audio_extract`, `audio_measure` (measurements: one pass, plus a mid/side pass for stereo), `section_detect` (silence detection for sections), `listen_extract` (one per listening clip rendered), `segment_video`, `segment_audio`, `segment_frame`, `subtitle_extract`, `frame_score` (Quality frame selection), `ocr_prepare` and `ocr_sample` (images and frames made ready for Tesseract) |
+| `operation` (ocr) | `version`, `languages`, `recognize` |
+| `outcome` (ffmpeg, ocr) | `success`, `failure`, `timeout`, `canceled`, `unavailable` |
 | `outcome` (jobs) | `succeeded`, `failed`, `canceled`, `interrupted` |
 | `result` | `success`, `failure`, `rate_limited` |
 | `outcome` (analytics writes) | `success`, `failure`, `dropped` (the in-memory queue of 10000 rows was full) |
 | `endpoint` | Endpoint names from `Inference.Endpoints` in settings (operator defined, few) |
 | `mode` (listening) | Lowercased `ListeningModeEnum`: `full`, `excerpts`, `sections`, `scenes`, `none` |
 | `reason` (listening) | `none` when the audio was heard, otherwise the `ListenSkipReasonEnum` name as is: `NotRequested`, `NoModelFunctions`, `NoEndpointConfigured`, `EndpointLacksAudioInput`, `EndpointUnhealthy`, `NoAudioTrack` |
+
+Recognized text, subtitle text, speaker names, and image metadata, including GPS positions, are never written to metrics, spans, or logs.
 
 Whole-video summary and extraction, and audio summary and extraction (including a reduce from section results), record their time under the `summarize` and `extract` stages.
 
@@ -284,7 +289,7 @@ Grafana provisions all six into the `Keyframe` folder. Datasources use the fixed
 | Keyframe Analysis | `keyframe-analysis` | Where does analysis time go? Throughput by outcome, end-to-end p50/p95/p99 by media kind, per-stage p95, stacked stage time, stage tables, the audio row (including "Listening analyses by mode" and "Listening fallbacks by reason"), slow analysis traces. |
 | Keyframe Models | `keyframe-models` | Is a provider slow, failing, or expensive? Calls by purpose and provider, failure ratio, p95 by purpose and provider, outbound HTTP, tokens per second and per call, an "Audio input" row ("Audio bytes sent to models by provider" at p50 and p95, and "Model calls with audio by purpose"), endpoint health, failed inference traces. |
 | Keyframe Jobs | `keyframe-jobs` | Is the job queue keeping up? Running and queued, completions by outcome, failure ratio, video analysis duration, job traces, job logs from Loki. |
-| Keyframe Media | `keyframe-media` | Is ffmpeg the bottleneck? Invocations by operation, failures and timeouts, p95 and average duration, ffmpeg seconds per second, media stage p95 (now including `measure`, `sectiondetection`, and `listenextraction`), and audio ffmpeg p95 by operation (now including `audio_measure`, `section_detect`, and `listen_extract`). |
+| Keyframe Media | `keyframe-media` | Is ffmpeg the bottleneck? Invocations by operation, failures and timeouts, p95 and average duration, ffmpeg seconds per second, media stage p95 (now including `measure`, `sectiondetection`, and `listenextraction`), audio ffmpeg p95 by operation (now including `audio_measure`, `section_detect`, and `listen_extract`), and Tesseract calls by outcome and p95 duration. |
 
 The listening panels: "Listening analyses by mode" charts `keyframe_analysis_listen_total` by media kind and mode, where `none` includes requests that did not ask to listen. "Listening fallbacks by reason" keeps only `mode="none"` with a reason other than `none`, `NotRequested`, or `NoModelFunctions`, so every line on it is a request that wanted the audio heard and got a transcript-only answer. "Audio bytes sent to models by provider" covers completion calls only; transcription audio is not in that histogram.
 
@@ -324,7 +329,7 @@ Running from source without Docker, the scrape endpoint is at `http://127.0.0.1:
 Running the image by itself, give the container the hostname the Prometheus endpoint binds, and send that Host header:
 
 ```bash
-docker run -d --name keyframe --hostname keyframe-server -p 8700:8700 -p 127.0.0.1:9464:9464 jchristn77/keyframe-server:v0.1.0
+docker run -d --name keyframe --hostname keyframe-server -p 8700:8700 -p 127.0.0.1:9464:9464 jchristn77/keyframe-server:v0.2.0
 curl -H "Host: keyframe-server:9464" http://127.0.0.1:9464/metrics
 ```
 

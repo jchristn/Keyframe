@@ -19,5 +19,10 @@ namespace Keyframe.Core.Inference
         /// Text.
         /// </summary>
         public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Speaker label, comparable only within one response. Null when unknown.
+        /// </summary>
+        public string? Speaker { get; set; } = null;
     }
 }

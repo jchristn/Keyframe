@@ -766,7 +766,9 @@
       "audioInputHelp": "Acepta audio en el chat, por lo que puede ser un endpoint de escucha y oír el audio de las escenas.",
       "transcription": "Transcripción",
       "transcriptionHelp": "Convierte la voz en texto.",
-      "noAudioInputHelp": "Este proveedor no admite entrada de audio, por lo que no puede ser un endpoint de escucha."
+      "noAudioInputHelp": "Este proveedor no admite entrada de audio, por lo que no puede ser un endpoint de escucha.",
+      "diarization": "Etiquetar hablantes",
+      "diarizationHelp": "Puede etiquetar a los hablantes en las transcripciones."
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "Máximo de tokens de salida",
           "Active": "Activo",
           "MaxInlineMediaBytes": "Máximo de medios en línea por llamada",
-          "MaxListenSeconds": "Presupuesto de escucha (segundos)"
+          "MaxListenSeconds": "Presupuesto de escucha (segundos)",
+          "MaxAudioSeconds": "Audio máximo por solicitud con hablantes (segundos)",
+          "MaxUploadBytes": "Carga máxima por solicitud con hablantes (bytes)"
         },
         "DefaultListening": "Endpoint de escucha predeterminado",
         "HealthProbeIntervalMs": "Intervalo de sondeo de estado (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "Silencio mínimo (ms)",
         "ClippingTruePeakDbtp": "Pico real de recorte (dBTP)",
         "ClippingMinPeaksPerMinute": "Picos de recorte por minuto",
-        "MonoMaxSideDb": "Umbral mono (dB)"
+        "MonoMaxSideDb": "Umbral mono (dB)",
+        "TesseractPath": "Ruta de tesseract",
+        "OcrLanguage": "Idioma de OCR predeterminado",
+        "OcrTimeoutMs": "Tiempo límite de OCR por imagen",
+        "MaxParallelOcr": "Máximo de procesos OCR en paralelo",
+        "OcrMaxEdge": "Lado máximo para OCR (píxeles)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Máximo de trabajos simultáneos",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "Umbrales de medición",
         "help": "Umbrales en los que se basan los valores de silencio, recorte y mono de Mediciones."
+      },
+      "ocr": {
+        "title": "Reconocimiento de texto (OCR)",
+        "help": "Lectura de texto en imágenes y vídeo con tesseract."
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "Quién soy",
       "dashboard": "Este panel"
-    }
+    },
+    "ocr": "Reconocimiento de texto (OCR)",
+    "ocrMissingHelp": "Instale tesseract en el servidor o configure Media.TesseractPath en Ajustes. Solo lo necesita el OCR."
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Resolución",
@@ -1297,7 +1313,11 @@
       "Measure": "Medición",
       "SectionDetection": "Detección de secciones",
       "ListenExtraction": "Audio de escucha",
-      "Sections": "Secciones"
+      "Sections": "Secciones",
+      "ImageMetadata": "Metadatos de la imagen",
+      "Ocr": "Reconocimiento de texto",
+      "Subtitles": "Subtítulos",
+      "FrameSelection": "Selección de fotogramas"
     },
     "progressStage": {
       "Queued": "En cola",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "Detectando secciones",
       "Listen": "Preparando el audio de escucha",
       "ListenExtraction": "Preparando el audio de escucha",
-      "Sections": "Analizando secciones"
+      "Sections": "Analizando secciones",
+      "Ocr": "Reconociendo texto",
+      "Subtitles": "Extrayendo subtítulos",
+      "FrameSelection": "Eligiendo fotogramas"
     },
     "purpose": {
       "Summarize": "Resumen",
@@ -1807,5 +1830,64 @@
     "results": "Resultados de la sección",
     "fields": "Campos de la sección",
     "transcript": "Transcripción durante esta sección"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Reconocimiento de texto",
+      "enable": "Reconocer texto (OCR)",
+      "help": "Lee el texto con Tesseract, no con un modelo. Cada idioma debe estar instalado en el servidor.",
+      "languages": "Idiomas",
+      "languagesHelp": "Códigos de Tesseract separados por comas, como eng, deu. Déjelo vacío para usar el valor del servidor.",
+      "languagesInvalid": "Use hasta 8 códigos, como eng o chi_sim.",
+      "interval": "Intervalo de muestreo (ms)",
+      "maxFrames": "Máximo de fotogramas",
+      "context": "Dar el texto a los modelos",
+      "none": "No se reconoció ningún texto.",
+      "tab": "Texto"
+    },
+    "columns": {
+      "time": "Tiempo",
+      "position": "Posición",
+      "text": "Texto",
+      "confidence": "Confianza"
+    },
+    "subtitles": {
+      "enable": "Extraer subtítulos incrustados",
+      "tab": "Subtítulos",
+      "none": "El vídeo no tiene pistas de subtítulos.",
+      "imageBased": "Pista basada en imágenes: se muestra, pero no se extrae.",
+      "notExtracted": "No se pudo extraer esta pista.",
+      "default": "predeterminada",
+      "forced": "forzada",
+      "asTranscript": "Usar una pista de subtítulos como transcripción cuando haya una adecuada"
+    },
+    "speakers": {
+      "enable": "Etiquetar hablantes",
+      "help": "Requiere un endpoint de transcripción compatible con etiquetas de hablante, como Polyvox.",
+      "chunk": "El audio se envió en partes. Las etiquetas de hablante solo son comparables dentro de una parte."
+    },
+    "source": {
+      "SpeechToText": "Origen: voz a texto",
+      "SubtitleTrack": "Origen: pista de subtítulos incrustada"
+    },
+    "frames": {
+      "quality": "Elegir fotogramas nítidos y distintos",
+      "help": "Evalúa fotogramas candidatos adicionales y omite los borrosos, mal expuestos o repetidos. Tarda más."
+    },
+    "chapters": "Capítulos",
+    "subtitleTracks": "Pistas de subtítulos",
+    "metadata": {
+      "heading": "Metadatos de la imagen",
+      "captureTime": "Fecha de captura",
+      "location": "Ubicación",
+      "camera": "Cámara",
+      "lens": "Objetivo",
+      "orientation": "Orientación",
+      "title": "Título",
+      "caption": "Descripción",
+      "keywords": "Palabras clave",
+      "creator": "Autor",
+      "copyright": "Derechos de autor"
+    }
   }
 }

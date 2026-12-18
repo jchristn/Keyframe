@@ -69,7 +69,7 @@ namespace Keyframe.Core.Analysis
             if ((!plan.Listens && AnyModelFunction(functions)) || ReducesFromSections(request) || !String.IsNullOrWhiteSpace(request.TextModel?.Endpoint))
                 _Services.Clients.GetCompletionClient(ResolveTextEndpoint(request, settings));
             if (functions.Transcribe.Enable)
-                _Services.Clients.GetTranscriptionClient(_Services.Clients.ResolveTranscriptionEndpoint(EffectiveTranscribe(request).Endpoint));
+                _Services.Transcripts.ResolveClient(EffectiveTranscribe(request));
         }
 
         /// <summary>
@@ -118,14 +118,7 @@ namespace Keyframe.Core.Analysis
                 context.TextModel = request.TextModel?.Name ?? textEndpoint.Model;
             }
 
-            ITranscriptionClient? stt = null;
-            if (functions.Transcribe.Enable)
-            {
-                EndpointSettings sttEndpoint = _Services.Clients.ResolveTranscriptionEndpoint(transcribe.Endpoint);
-                stt = _Services.Clients.GetTranscriptionClient(sttEndpoint);
-                context.TranscriptionEndpoint = sttEndpoint.Name;
-                context.TranscriptionModel = transcribe.Model ?? sttEndpoint.Model;
-            }
+            ITranscriptionClient? stt = _Services.Transcripts.ResolveClient(transcribe);
 
             AudioAnalysisResponse response = new AudioAnalysisResponse { MediaKind = MediaKindEnum.Audio, RequestId = origin?.RequestId };
             Stopwatch sw = Stopwatch.StartNew();
@@ -192,14 +185,12 @@ namespace Keyframe.Core.Analysis
                         }
                     }
 
-                    if (stt != null)
-                    {
-                        response.Transcript = await _Services.Transcription.TranscribeAsync(stt, resolved.Path, duration, transcribe, workspace, settings, context, 10, 70, token).ConfigureAwait(false);
-                    }
+                    if (transcribe.Enable)
+                        response.Transcript = await _Services.Transcripts.GetAsync(stt, resolved.Path, properties, transcribe, null, workspace, settings, context, 10, 70, token).ConfigureAwait(false);
 
                     ListeningInfo listening = new ListeningInfo { Rendition = plan.Rendition, DurationMs = duration, Reason = plan.Reason };
                     response.Listening = listening;
-                    string transcriptText = response.Transcript?.Text ?? String.Empty;
+                    string transcriptText = TranscriptSlicer.ForModel(response.Transcript);
                     SectionsSpec sections = functions.Sections;
                     bool recordingWork = functions.Summarize.Enable || functions.Extract.Enable;
                     bool reduce = ReducesFromSections(request);
@@ -434,7 +425,7 @@ namespace Keyframe.Core.Analysis
                                     ? " No usable transcript is available for it, so rely on the audio alone."
                                     : " A machine transcript of the section follows as a hint. It can be wrong; when it disagrees with the audio, trust the audio."),
                             CallerContext = ContextFormatter.Render(request.Context),
-                            Transcript = String.IsNullOrWhiteSpace(section.TranscriptText) ? null : section.TranscriptText,
+                            Transcript = String.IsNullOrWhiteSpace(section.TranscriptText) ? null : TranscriptSlicer.ForModel(response.Transcript, section.StartMs, section.EndMs),
                             Audio = new List<InferenceAudio> { clip }
                         };
                     }
@@ -452,7 +443,7 @@ namespace Keyframe.Core.Analysis
                             Noun = "the section",
                             Description = "No audio is attached. The evidence below is a transcript of one section of an audio recording, covering " + range + ".",
                             CallerContext = ContextFormatter.Render(request.Context),
-                            Transcript = section.TranscriptText
+                            Transcript = TranscriptSlicer.ForModel(response.Transcript, section.StartMs, section.EndMs)
                         };
                     }
 
@@ -684,7 +675,9 @@ namespace Keyframe.Core.Analysis
                 Endpoint = request.TranscriptionModel?.Endpoint ?? spec.Endpoint,
                 Model = request.TranscriptionModel?.Name ?? spec.Model,
                 Language = spec.Language,
-                Prompt = spec.Prompt
+                Prompt = spec.Prompt,
+                Subtitles = spec.Subtitles,
+                Diarize = spec.Diarize
             };
         }
 

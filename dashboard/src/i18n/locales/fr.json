@@ -766,7 +766,9 @@
       "audioInputHelp": "Accepte l'audio dans le chat : peut donc servir de point de terminaison d'écoute et entendre l'audio des scènes.",
       "transcription": "Transcription",
       "transcriptionHelp": "Convertit la parole en texte.",
-      "noAudioInputHelp": "Ce fournisseur n'accepte pas l'entrée audio : il ne peut donc pas servir de point de terminaison d'écoute."
+      "noAudioInputHelp": "Ce fournisseur n'accepte pas l'entrée audio : il ne peut donc pas servir de point de terminaison d'écoute.",
+      "diarization": "Identifier les locuteurs",
+      "diarizationHelp": "Peut identifier les locuteurs dans les transcriptions."
     }
   },
   "requestHistory": {
@@ -1100,7 +1102,9 @@
           "MaxOutputTokens": "Jetons de sortie max.",
           "Active": "Actif",
           "MaxInlineMediaBytes": "Média intégré max. par appel",
-          "MaxListenSeconds": "Budget d'écoute (secondes)"
+          "MaxListenSeconds": "Budget d'écoute (secondes)",
+          "MaxAudioSeconds": "Audio maximal par requête avec locuteurs (secondes)",
+          "MaxUploadBytes": "Envoi maximal par requête avec locuteurs (octets)"
         },
         "DefaultListening": "Point de terminaison d'écoute par défaut",
         "HealthProbeIntervalMs": "Intervalle de vérification de l'état (ms)",
@@ -1131,7 +1135,12 @@
         "MeasureMinSilenceMs": "Silence min. (ms)",
         "ClippingTruePeakDbtp": "Crête vraie d'écrêtage (dBTP)",
         "ClippingMinPeaksPerMinute": "Crêtes d'écrêtage par minute",
-        "MonoMaxSideDb": "Seuil mono (dB)"
+        "MonoMaxSideDb": "Seuil mono (dB)",
+        "TesseractPath": "Chemin de tesseract",
+        "OcrLanguage": "Langue OCR par défaut",
+        "OcrTimeoutMs": "Délai OCR par image",
+        "MaxParallelOcr": "Nombre maximal de processus OCR parallèles",
+        "OcrMaxEdge": "Côté maximal pour l'OCR (pixels)"
       },
       "Jobs": {
         "MaxConcurrentJobs": "Tâches simultanées max.",
@@ -1187,6 +1196,10 @@
       "measure": {
         "title": "Seuils de mesure",
         "help": "Seuils utilisés pour les indicateurs de silence, d'écrêtage et de mono dans Mesures."
+      },
+      "ocr": {
+        "title": "Reconnaissance de texte (OCR)",
+        "help": "Lecture du texte des images et des vidéos avec tesseract."
       }
     }
   },
@@ -1220,7 +1233,9 @@
       "swagger": "Swagger UI",
       "whoami": "Qui suis-je",
       "dashboard": "Ce tableau de bord"
-    }
+    },
+    "ocr": "Reconnaissance de texte (OCR)",
+    "ocrMissingHelp": "Installez tesseract sur le serveur ou définissez Media.TesseractPath dans les paramètres. Seul l'OCR en a besoin."
   },
   "notFound": {
     "title": "Page introuvable",
@@ -1280,7 +1295,8 @@
       "VertexAi": "Vertex AI",
       "Bedrock": "Bedrock",
       "XAi": "xAI",
-      "Cohere": "Cohere"
+      "Cohere": "Cohere",
+      "Polyvox": "Polyvox"
     },
     "stage": {
       "Resolve": "Résolution",
@@ -1297,7 +1313,11 @@
       "Measure": "Mesure",
       "SectionDetection": "Détection des sections",
       "ListenExtraction": "Audio d'écoute",
-      "Sections": "Sections"
+      "Sections": "Sections",
+      "ImageMetadata": "Métadonnées de l'image",
+      "Ocr": "Reconnaissance de texte",
+      "Subtitles": "Sous-titres",
+      "FrameSelection": "Sélection d'images"
     },
     "progressStage": {
       "Queued": "En file d'attente",
@@ -1317,7 +1337,10 @@
       "SectionDetection": "Détection des sections",
       "Listen": "Préparation de l'audio d'écoute",
       "ListenExtraction": "Préparation de l'audio d'écoute",
-      "Sections": "Analyse des sections"
+      "Sections": "Analyse des sections",
+      "Ocr": "Reconnaissance du texte",
+      "Subtitles": "Extraction des sous-titres",
+      "FrameSelection": "Choix des images"
     },
     "purpose": {
       "Summarize": "Résumé",
@@ -1807,5 +1830,64 @@
     "results": "Résultats de la section",
     "fields": "Champs de la section",
     "transcript": "Transcription pendant cette section"
+  },
+  "evidence": {
+    "ocr": {
+      "title": "Reconnaissance de texte",
+      "enable": "Reconnaître le texte (OCR)",
+      "help": "Lit le texte avec Tesseract, pas avec un modèle. Chaque langue doit être installée sur le serveur.",
+      "languages": "Langues",
+      "languagesHelp": "Codes Tesseract séparés par des virgules, par exemple eng, deu. Laissez vide pour la valeur du serveur.",
+      "languagesInvalid": "Utilisez jusqu'à 8 codes, par exemple eng ou chi_sim.",
+      "interval": "Intervalle d'échantillonnage (ms)",
+      "maxFrames": "Nombre maximal d'images",
+      "context": "Fournir le texte aux modèles",
+      "none": "Aucun texte reconnu.",
+      "tab": "Texte"
+    },
+    "columns": {
+      "time": "Temps",
+      "position": "Position",
+      "text": "Texte",
+      "confidence": "Confiance"
+    },
+    "subtitles": {
+      "enable": "Extraire les sous-titres intégrés",
+      "tab": "Sous-titres",
+      "none": "La vidéo n'a aucune piste de sous-titres.",
+      "imageBased": "Piste sous forme d'images : répertoriée, non extraite.",
+      "notExtracted": "Cette piste n'a pas pu être extraite.",
+      "default": "par défaut",
+      "forced": "forcée",
+      "asTranscript": "Utiliser une piste de sous-titres comme transcription lorsqu'une piste convient"
+    },
+    "speakers": {
+      "enable": "Identifier les locuteurs",
+      "help": "Nécessite un point de terminaison de transcription qui gère les locuteurs, comme Polyvox.",
+      "chunk": "L'audio a été envoyé en plusieurs parties. Les étiquettes de locuteur ne sont comparables qu'au sein d'une même partie."
+    },
+    "source": {
+      "SpeechToText": "Source : reconnaissance vocale",
+      "SubtitleTrack": "Source : piste de sous-titres intégrée"
+    },
+    "frames": {
+      "quality": "Choisir des images nettes et distinctes",
+      "help": "Évalue des images candidates supplémentaires et écarte celles qui sont floues, mal exposées ou répétées. Plus long."
+    },
+    "chapters": "Chapitres",
+    "subtitleTracks": "Pistes de sous-titres",
+    "metadata": {
+      "heading": "Métadonnées de l'image",
+      "captureTime": "Prise de vue",
+      "location": "Lieu",
+      "camera": "Appareil photo",
+      "lens": "Objectif",
+      "orientation": "Orientation",
+      "title": "Titre",
+      "caption": "Légende",
+      "keywords": "Mots-clés",
+      "creator": "Auteur",
+      "copyright": "Droits d'auteur"
+    }
   }
 }

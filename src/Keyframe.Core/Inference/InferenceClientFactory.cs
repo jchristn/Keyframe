@@ -5,6 +5,7 @@ namespace Keyframe.Core.Inference
     using System.Collections.Generic;
     using Keyframe.Core.Enums;
     using Keyframe.Core.Exceptions;
+    using Keyframe.Core.Inference.Polyvox;
     using Keyframe.Core.Settings;
 
     /// <summary>
@@ -136,6 +137,7 @@ namespace Keyframe.Core.Inference
         {
             ArgumentNullException.ThrowIfNull(endpoint);
             if (endpoint.Provider == ProviderTypeEnum.Mock) return true;
+            if (endpoint.Provider == ProviderTypeEnum.Polyvox) return endpoint.Kind == EndpointKindEnum.Transcription;
             if (endpoint.Kind == EndpointKindEnum.Completion)
             {
                 if (CompletionProviderFactory == null) return false;
@@ -201,7 +203,8 @@ namespace Keyframe.Core.Inference
         private ITranscriptionClient BuildTranscription(EndpointSettings endpoint)
         {
             ITranscriptionClient? inner = null;
-            if (endpoint.Provider == ProviderTypeEnum.Mock) inner = new MockTranscriptionClient(endpoint.Name, endpoint.Model);
+            if (endpoint.Provider == ProviderTypeEnum.Mock) inner = new MockTranscriptionClient(endpoint.Name, endpoint.Model, endpoint.MaxAudioSeconds);
+            else if (endpoint.Provider == ProviderTypeEnum.Polyvox) inner = Construct<ITranscriptionClient>(endpoint, e => new PolyvoxTranscriptionClient(e));
             else if (TranscriptionProviderFactory != null) inner = Construct(endpoint, TranscriptionProviderFactory);
 
             if (inner == null)

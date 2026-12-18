@@ -5,7 +5,7 @@ Python client for the Keyframe REST API. Keyframe summarizes images, video, and 
 - Python 3.10 or later.
 - Built on [httpx](https://www.python-httpx.org/); dataclass models.
 
-Version 0.1.0 (ALPHA).
+Version 0.2.0 (ALPHA).
 
 ## Install
 
@@ -102,6 +102,33 @@ except KeyframeJobError as e:
 ```
 
 With `wait=True`, `video.analyze` may return `result` directly (the job id comes from the `x-keyframe-job-id` header). A job that finished without succeeding comes back as `job`.
+
+### Text, subtitles, and speakers
+
+Text recognition, subtitles, speaker labels, and quality frame selection are all opt-in. Chapters, subtitle track listings, and image metadata come back in the properties without asking.
+
+```python
+from keyframe_sdk import (
+    DiarizeSpec, FrameSelectionMode, FrameSelectionSpec, MediaSource, OcrSpec, SubtitlesSpec, SubtitleTranscriptSpec,
+    TranscribeSpec, VideoAnalysisRequest, VideoFunctionsSpec,
+)
+
+request = VideoAnalysisRequest(
+    video=MediaSource(url="https://example.com/talk.mkv"),
+    frame_selection=FrameSelectionSpec(mode=FrameSelectionMode.QUALITY),
+    functions=VideoFunctionsSpec(
+        ocr=OcrSpec(enable=True, sample_interval_ms=2000),
+        subtitles=SubtitlesSpec(enable=True),
+        transcribe=TranscribeSpec(
+            enable=True,
+            subtitles=SubtitleTranscriptSpec(enable=True),
+            diarize=DiarizeSpec(enable=True),
+        ),
+    ),
+)
+```
+
+Read `ocr.entries`, `subtitles`, `transcript.source`, and `transcript.segments[].speaker` from the result. Check `transcript.speaker_scope` before comparing speakers: with `Chunk`, labels only match within a part. For images, `properties.metadata` holds capture time, camera, caption, and GPS, so treat it as personal data.
 
 ## Audio
 

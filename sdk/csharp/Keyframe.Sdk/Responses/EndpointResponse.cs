@@ -84,6 +84,11 @@ namespace Keyframe.Sdk.Responses
         public bool SupportsTranscription { get; set; } = false;
 
         /// <summary>
+        /// Whether the provider can label speakers in transcripts.
+        /// </summary>
+        public bool SupportsDiarization { get; set; } = false;
+
+        /// <summary>
         /// Whether the provider accepts audio input on chat, so the endpoint can be a listening endpoint
         /// (Gemini, OpenAiCompatible, Mock).
         /// </summary>

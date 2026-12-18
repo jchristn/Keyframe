@@ -37,10 +37,26 @@ namespace Keyframe.Core.Requests
             }
         }
 
+        /// <summary>
+        /// Embedded subtitle extraction options. Never null. Off by default.
+        /// </summary>
+        public SubtitlesSpec Subtitles
+        {
+            get
+            {
+                return _Subtitles;
+            }
+            set
+            {
+                _Subtitles = value ?? new SubtitlesSpec();
+            }
+        }
+
         #endregion
 
         #region Private-Members
 
+        private SubtitlesSpec _Subtitles = new SubtitlesSpec();
         private ScenesSpec _Scenes = new ScenesSpec();
         private TranscribeSpec _Transcribe = new TranscribeSpec();
 

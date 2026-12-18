@@ -191,7 +191,21 @@ namespace Keyframe.Core.Media
 
         #region Private-Methods
 
-        private async Task<FfmpegResult> RunAsync(string executable, string operation, IEnumerable<string> arguments, CancellationToken token)
+        private Task<FfmpegResult> RunAsync(string executable, string operation, IEnumerable<string> arguments, CancellationToken token)
+        {
+            return RunToolAsync(executable, "ffmpeg", operation, arguments, null, _TimeoutMs, _MaxStandardErrorCharacters, KeyframeMetrics.RecordFfmpeg, token);
+        }
+
+        internal static async Task<FfmpegResult> RunToolAsync(
+            string executable,
+            string tool,
+            string operation,
+            IEnumerable<string> arguments,
+            Dictionary<string, string>? environment,
+            int timeoutMs,
+            int maxStderr,
+            Action<string, string, double> record,
+            CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(arguments);
             token.ThrowIfCancellationRequested();
@@ -208,14 +222,17 @@ namespace Keyframe.Core.Media
             };
 
             foreach (string arg in arguments) psi.ArgumentList.Add(arg);
+            if (environment != null)
+            {
+                foreach (KeyValuePair<string, string> kvp in environment) psi.Environment[kvp.Key] = kvp.Value;
+            }
 
             Stopwatch sw = Stopwatch.StartNew();
             StringBuilder stdout = new StringBuilder();
             StringBuilder stderr = new StringBuilder();
-            int maxStderr = _MaxStandardErrorCharacters;
             string outcome = "success";
 
-            using (Activity? activity = KeyframeTelemetry.Source.StartActivity("ffmpeg " + operation, ActivityKind.Internal))
+            using (Activity? activity = KeyframeTelemetry.Source.StartActivity(tool + " " + operation, ActivityKind.Internal))
             using (Process process = new Process { StartInfo = psi })
             {
                 process.OutputDataReceived += (s, e) =>
@@ -239,7 +256,7 @@ namespace Keyframe.Core.Media
                 }
                 catch (Win32Exception ex)
                 {
-                    KeyframeMetrics.RecordFfmpeg(operation, "unavailable", sw.Elapsed.TotalSeconds);
+                    record(operation, "unavailable", sw.Elapsed.TotalSeconds);
                     activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
                     throw new MediaProcessingException("Unable to start '" + executable + "'. Is it installed and on the PATH? " + ex.Message, ex);
                 }
@@ -247,7 +264,7 @@ namespace Keyframe.Core.Media
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
 
-                using (CancellationTokenSource timeout = new CancellationTokenSource(_TimeoutMs))
+                using (CancellationTokenSource timeout = new CancellationTokenSource(timeoutMs))
                 using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token))
                 {
                     try
@@ -258,10 +275,10 @@ namespace Keyframe.Core.Media
                     {
                         TryKill(process);
                         outcome = token.IsCancellationRequested ? "canceled" : "timeout";
-                        KeyframeMetrics.RecordFfmpeg(operation, outcome, sw.Elapsed.TotalSeconds);
+                        record(operation, outcome, sw.Elapsed.TotalSeconds);
                         activity?.SetStatus(ActivityStatusCode.Error, outcome);
                         if (token.IsCancellationRequested) throw;
-                        throw new MediaProcessingException("'" + executable + "' " + operation + " timed out after " + _TimeoutMs + "ms.");
+                        throw new MediaProcessingException("'" + executable + "' " + operation + " timed out after " + timeoutMs + "ms.");
                     }
                 }
 
@@ -284,9 +301,9 @@ namespace Keyframe.Core.Media
                     activity?.SetStatus(ActivityStatusCode.Error, "exit code " + result.ExitCode);
                 }
 
-                activity?.SetTag("keyframe.ffmpeg.operation", operation);
-                activity?.SetTag("keyframe.ffmpeg.exit_code", result.ExitCode);
-                KeyframeMetrics.RecordFfmpeg(operation, outcome, sw.Elapsed.TotalSeconds);
+                activity?.SetTag("keyframe." + tool + ".operation", operation);
+                activity?.SetTag("keyframe." + tool + ".exit_code", result.ExitCode);
+                record(operation, outcome, sw.Elapsed.TotalSeconds);
                 return result;
             }
         }
@@ -308,7 +325,7 @@ namespace Keyframe.Core.Media
         private static readonly Regex _UnixPath = new Regex(@"(/[^\s/:'""|]+)+/([^\s/:'""|]+)", RegexOptions.Compiled);
         private static readonly Regex _WindowsPath = new Regex(@"([A-Za-z]:\\(?:[^\s\\:'""|]+\\)*)([^\s\\:'""|]+)", RegexOptions.Compiled);
 
-        private static string LastLines(string text, int count)
+        internal static string LastLines(string text, int count)
         {
             if (String.IsNullOrEmpty(text)) return "(no output)";
             string[] lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);

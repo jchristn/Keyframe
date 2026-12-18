@@ -77,6 +77,13 @@ function ServerInfoView() {
                 </dd>
               </div>
               <div className="kv-grid-wide">
+                <dt>{t('server.ocr')}</dt>
+                <dd>
+                  <StatusBadge kind="custom" tone={health.OcrVersion ? 'success' : 'warning'} label={health.OcrVersion ? t('status.available') : t('status.missing')} />{' '}
+                  <span className="mono muted break-all">{health.OcrVersion || t('server.ocrMissingHelp')}</span>
+                </dd>
+              </div>
+              <div className="kv-grid-wide">
                 <dt>{t('server.endpoints')}</dt>
                 <dd className="chip-list">
                   {Object.entries(health.Endpoints || {}).length

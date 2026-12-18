@@ -3,7 +3,7 @@ set -e
 
 if [ -z "$1" ]; then
   echo "Provide a tag argument for the build."
-  echo "Example: ./build-all.sh v0.1.0"
+  echo "Example: ./build-all.sh v0.2.0"
   exit 1
 fi
 
