@@ -161,11 +161,17 @@ namespace Test.Shared
                         request.Functions.Summarize.Enable = true;
                         ImageAnalysisResponse analyzed = await f.JsonAsync<ImageAnalysisResponse>(HttpMethod.Post, "/v1.0/image", ServerFixture.AccessKey, request, HttpStatusCode.OK, ct).ConfigureAwait(false);
                         Check.True(analyzed.Properties!.Metadata!.Gps != null, "analysis returns the position");
-                        Check.True(await f.Server.Context.RequestHistory.FlushAsync(5000, ct).ConfigureAwait(false), "captured");
-
                         foreach (string name in new[] { "probe", "image" })
                         {
-                            EnumerationResult<RequestHistoryEntry> page = await f.JsonAsync<EnumerationResult<RequestHistoryEntry>>(HttpMethod.Get, "/v1.0/api/request-history?pathContains=/" + name, ServerFixture.AccessKey, null, HttpStatusCode.OK, ct).ConfigureAwait(false);
+                            // Capture starts after the response is sent, so the entry can appear a moment later.
+                            EnumerationResult<RequestHistoryEntry> page = new EnumerationResult<RequestHistoryEntry>();
+                            for (int attempt = 0; attempt < 100 && !page.Items.Any(); attempt++)
+                            {
+                                if (attempt > 0) await Task.Delay(100, ct).ConfigureAwait(false);
+                                page = await f.JsonAsync<EnumerationResult<RequestHistoryEntry>>(HttpMethod.Get, "/v1.0/api/request-history?pathContains=/" + name, ServerFixture.AccessKey, null, HttpStatusCode.OK, ct).ConfigureAwait(false);
+                            }
+
+                            Check.True(page.Items.Any(), name + " captured");
                             RequestHistoryEntry entry = await f.JsonAsync<RequestHistoryEntry>(HttpMethod.Get, "/v1.0/api/request-history/" + page.Items[0].Id, ServerFixture.AccessKey, null, HttpStatusCode.OK, ct).ConfigureAwait(false);
                             Check.True(entry.ResponseBody!.Contains("Contoso") && !entry.ResponseBody.Contains("37.77") && !entry.ResponseBody.Contains("122.4"), name + " response redacted");
                             Check.True(entry.RequestBody!.Contains("media omitted") && !entry.RequestBody.Contains(data.Substring(0, 100)), name + " photo not stored");
